@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JastipKu Solo</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--p:#0FA37F;--a:#FF8A3D;--bg:#F6F8FA;--c:#fff;--t:#1F2937;--m:#64748b;--l:#e5e7eb;color-scheme:light}
+[data-theme=dark]{--bg:#0f1720;--c:#1a2430;--t:#e8eef4;--m:#9aabbd;--l:#2c3a49;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.5 Poppins,system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:5rem}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(#0b7d62,var(--p));color:#fff;padding:.6rem;padding-top:calc(.6rem + env(safe-area-inset-top))}
+.wrap{max-width:68rem;margin:auto}
+.bar{display:flex;gap:.5rem;align-items:center}
+.bar input{flex:1;min-width:0}
+button,input,select,textarea{font:inherit;min-height:44px;border-radius:12px;border:1px solid var(--l);background:var(--c);color:var(--t);padding:.5rem .8rem}
+button{cursor:pointer;transition:.2s}
+button:hover{filter:brightness(.95)}
+button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.pri{background:var(--a);border-color:var(--a);color:#1f1300;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:var(--c);border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;padding:.2rem;font-size:.65rem;min-width:0}
+nav button b{display:block;font-size:1.25rem}
+nav [aria-current]{color:var(--p);font-weight:700}
+main{padding:.6rem;display:grid;gap:.8rem}
+.box{background:var(--c);border-radius:14px;padding:1rem;box-shadow:0 1px 4px #0000000f;min-width:0}
+.hero{background:var(--a);color:#1f1300}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+.icons button{border:0;padding:.2rem;font-size:.75rem}
+.icons b{display:grid;place-items:center;width:3.2rem;height:3.2rem;margin:auto;border-radius:18px;background:#0fa37f22;font-size:1.6rem}
+.qty{display:flex;justify-content:space-between;align-items:center;gap:.4rem}
+.chips{display:flex;gap:.4rem;flex-wrap:wrap}
+form{display:grid;gap:.6rem}
+label{display:grid;gap:.2rem;font-weight:500}
+input,select,textarea{width:100%}
+[type=checkbox]{width:1.2rem;min-height:1.2rem}
+.row{display:flex;justify-content:space-between;gap:1rem}
+.row.tot{border-top:1px dashed var(--l);font-weight:700;font-size:1.05rem;padding-top:.4rem;margin-top:.3rem}
+small{color:var(--m)}.hero small{color:inherit}
+.err{color:#dc2626;font-weight:500}
+details{border-bottom:1px solid var(--l);padding:.6rem 0}
+summary{cursor:pointer;font-weight:500}
+.tl{display:grid;grid-template-columns:repeat(5,1fr);list-style:none;padding:0;text-align:center;font-size:.65rem}
+.tl li{border-top:4px solid var(--l);padding-top:.3rem}
+.tl .on{border-color:var(--p);font-weight:700}
+img{max-width:100%;border-radius:12px}
+dialog{border:0;background:var(--c);color:var(--t);padding:1rem;width:100%;max-width:100%;max-height:88vh;margin:auto 0 0;border-radius:16px 16px 0 0;overflow:auto}
+dialog::backdrop{background:#0008}
+#toast{position:fixed;top:5rem;left:50%;transform:translateX(-50%);background:#111c;color:#fff;padding:.6rem 1rem;border-radius:12px;z-index:9;width:max-content;max-width:90%}
+#toast:empty{display:none}
+@media(min-width:480px){main{padding:1rem}}
+@media(min-width:768px){
+dialog{width:26rem;height:100%;max-height:100%;margin:0 0 0 auto;border-radius:16px 0 0 16px}
+nav{position:sticky;top:4.2rem;bottom:auto;display:flex;justify-content:center}
+nav button{font-size:.85rem;padding:.5rem 1rem}nav b{display:none!important}
+body{padding-bottom:6rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.peta{height:16rem;border-radius:12px;position:relative;z-index:0;isolation:isolate}
+[data-pin][aria-pressed=true]{border-color:var(--p);color:var(--p);font-weight:700}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<strong>JastipKu</strong>
+<span style="flex:1"></span>
+<button id="tema" aria-label="Ganti mode gelap atau terang">🌓</button>
+</div></header>
+<nav id="nav" aria-label="Menu utama"></nav>
+<main id="app" class="wrap"></main>
+<dialog id="dlg" aria-label="Panel"></dialog>
+<div id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ===== KONFIGURASI: ubah di sini =====
+const CFG={PUSAT:[-7.5666,110.8243], // tengah kota Solo
+ TILE:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',RUTE:'https://router.project-osrm.org/route/v1/driving/',
+ NOMOR_ADMIN:'6281234567890',FEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
+ TARIF:{motor:{dasar:5000,km:2500},mobil:{dasar:12000,km:4500}}};
+// ===== UTILS & STORAGE =====
+const $=s=>document.querySelector(s);
+const rp=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function toast(m){$('#toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',3000)}
+function muat(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function simpan(k,v){if(k=='jk_orders'){window.awanSimpan?.();return true}try{localStorage.setItem(k,JSON.stringify(v));return true}catch{toast('Penyimpanan penuh atau diblokir. Hapus pesanan lama.');return false}}
+
+// ===== STATE =====
+let orders=[],hal='Beranda',draft;
+
+// Fungsi murni: rincian tagihan
+function hitungBiaya({barang,km=0,peserta=1,kendaraan='motor',kenaFee=true},c=CFG){
+ const t=c.TARIF[kendaraan],fee=kenaFee?Math.max(c.FEE_JASTIP_MIN,Math.round(barang*c.FEE_JASTIP_PERSEN/100)):0;
+ const ongkir=Math.ceil((t.dasar+Math.max(0,km)*t.km)/Math.min(5,Math.max(1,peserta)));
+ return{barang,fee,ongkir,total:barang+fee+ongkir};
+}
+const baris=(l,v,c='')=>`<div class="row ${c}"><span>${l}</span><span>${v}</span></div>`;
+const rincian=b=>baris('Harga barang',rp(b.barang))+baris('Fee jastip',rp(b.fee))+baris('Ongkir',rp(b.ongkir))+baris('Total',rp(b.total),'tot');
+const catatanFee='<small>Fee dihitung dari tenaga, waktu antre, dan risiko. Harga barang mengikuti struk.</small>';
+const field=(n,l,type='text',extra='required')=>`<label>${l}<input name="${n}" type="${type}" ${extra}></label>`;
+
+// ===== PETA =====
+let map,titik=[],pin=[],aktifPin=0,minta=0,labelPin=[];
+const blokPeta=(a,b)=>`<div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">📍 ${a}</button><button type="button" data-pin="1" aria-pressed="false">🏁 ${b}</button></div><div class="peta" id="peta"></div><small id="info" role="status">Pilih tombol, lalu ketuk peta. Jarak bisa juga diisi manual.</small>`;
+function pilihPin(n){aktifPin=n;document.querySelectorAll('[data-pin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pin==n))}
+function pasangPeta(){const el=$('#peta');titik=[];pin=[];aktifPin=0;minta++;if(!el)return;
+ if(!window.L){el.textContent='Peta gagal dimuat. Isi jarak secara manual.';return}
+ labelPin=el.previousElementSibling.dataset.label.split(',');
+ map=L.map(el).setView(CFG.PUSAT,13);
+ L.tileLayer(CFG.TILE,{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+ map.on('click',e=>{const n=aktifPin;titik[n]=e.latlng;
+  if(pin[n])pin[n].setLatLng(e.latlng);else pin[n]=L.circleMarker(e.latlng,{radius:10,color:n?'#FF8A3D':'#0FA37F',fillOpacity:.8}).addTo(map).bindTooltip(labelPin[n],{permanent:true});
+  if(!titik[1-n])pilihPin(1-n);else hitungJarak()})}
+async function hitungJarak(){const no=++minta,[a,b]=titik;$('#info').textContent='Menghitung jarak...';let km,ket='lewat jalan';
+ try{const r=await fetch(`${CFG.RUTE}${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`,{signal:AbortSignal.timeout(8000)});km=(await r.json()).routes[0].distance/1000}
+ catch{km=a.distanceTo(b)*1.3/1000;ket='perkiraan garis lurus, rute tidak tersedia'}
+ if(no!=minta)return;const i=$('#app input[name=km]');i.value=Math.max(.1,km).toFixed(1);estimasi();$('#info').textContent=`Jarak ${i.value} km (${ket}).`}
+const tautanPeta=()=>titik.map((t,n)=>t?`\n${labelPin[n]}: https://www.openstreetmap.org/?mlat=${t.lat.toFixed(6)}&mlon=${t.lng.toFixed(6)}#map=17/${t.lat.toFixed(6)}/${t.lng.toFixed(6)}`:'').join('');
+
+// ===== RENDER =====
+// Satu form untuk Jastip, Makanan, dan Barang: [judul, label nama, label toko]
+const TITIP={Jastip:['Jasa titip','Nama barang atau keperluan','Toko atau lokasi pembelian'],Makanan:['Pesan makanan','Nama makanan atau minuman','Warung atau restoran'],Barang:['Belanja barang','Nama barang','Toko atau lokasi pembelian']};
+const formTitip=j=>{const[judul,nama,toko]=TITIP[j];return`<form id="fj" data-jenis="${j}" class="box" novalidate><h2>${judul}</h2>${field('nama',nama)+field('toko',toko)+field('harga','Perkiraan harga satuan (Rp)','number','min="1" required')+field('batas','Batas harga maksimal satuan (Rp)','number','min="1" required')+field('jumlah','Jumlah','number','min="1" value="1" required')+blokPeta('Pin toko','Pin antar')+field('km','Jarak (km)','number','min="0" step="0.1" value="3" required')}
+<label class="qty">Gabung order, ongkir dibagi<input type="checkbox" name="gabung"></label>${field('peserta','Jumlah peserta (1-5)','number','min="1" max="5" value="2"')+field('alamat','Alamat antar')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div>${catatanFee}<p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`};
+
+const HAL={
+Beranda:()=>`<section class="box hero"><h2>Titip apa saja di Solo</h2><p>Biaya terlihat sebelum pesan.</p><small>Area layanan: Surakarta, Jawa Tengah</small></section>
+<section class="box icons">${[['🛍️','Jastip'],['🍜','Makanan'],['📦','Barang'],['🛵','Antar Pulang']].map(x=>`<button data-hal="${x[1]}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</section>
+<section class="box"><h3>Cara kerja</h3><ol><li>Pilih layanan dan isi pesanan.</li><li>Bayar sesuai estimasi.</li><li>Tagihan akhir disesuaikan dengan struk.</li></ol></section>
+<section class="box"><h3>Testimoni (contoh)</h3><p>“Rinciannya jelas, selisih langsung dikembalikan.” Rina, Jebres</p><p>“Titip obat malam hari, cepat sampai.” Bayu, Laweyan</p></section>
+<section class="box"><h3>Tanya jawab</h3>${[['Kenapa ada fee jastip?','Untuk tenaga, waktu antre, dan risiko membelikan barang.'],['Bagaimana jika harga di toko berbeda?','Tagihan mengikuti struk. Jika melewati batas harga, kami konfirmasi dulu sebelum membeli.'],['Bisa bayar di tempat?','Bisa: COD, transfer, atau QRIS.']].map(f=>`<details><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join('')}</section>
+<footer class="box">JastipKu, Surakarta<br><a href="https://wa.me/${CFG.NOMOR_ADMIN}" style="color:var(--p)">Hubungi admin lewat WhatsApp</a></footer>`,
+Jastip:()=>formTitip('Jastip'),
+Makanan:()=>formTitip('Makanan'),
+Barang:()=>formTitip('Barang'),
+'Antar Pulang':()=>`<form id="fa" class="box" novalidate><h2>Antar pulang</h2>${field('jemput','Lokasi jemput')+field('tujuan','Tujuan')+field('jam','Jam jemput','time')+field('orang','Jumlah penumpang','number','min="1" max="6" value="1" required')}<label>Kendaraan<select name="kendaraan"><option value="motor">Motor</option><option value="mobil">Mobil</option></select></label><label>Zona<select id="zona"><option value="">Isi jarak sendiri</option><option value="3">Dalam kota (3 km)</option><option value="8">Pinggir kota (8 km)</option><option value="15">Sukoharjo/Karanganyar (15 km)</option></select></label>${blokPeta('Pin jemput','Pin tujuan')+field('km','Jarak (km)','number','min="0.1" step="0.1" value="3" required')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div><p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`,
+Pesanan:()=>{const u=window.akun;if(!u)return'<div class="box"><p>Masuk untuk melihat pesanan.</p><button class="pri" data-a="masuk">Masuk dengan Google</button></div>';
+return`<div class="box">${esc(u.email)} (${window.peran||'pemesan'})<br><small>UID: ${u.uid}</small><br><button data-a="keluar">Keluar</button></div>`+(orders.length?orders.map(kartuOrder).join(''):'<div class="box">Belum ada pesanan.</div>')}};
+
+const status=o=>o.batal?'Dibatalkan':o.tunggu?'Menunggu Konfirmasi':['Menunggu','Menunggu','Dibeli','Diantar','Selesai'][o.s];
+function selisih(o){const d=o.akhir?o.akhir.total-o.est.total:0;return!o.akhir?'':d<0?`Kelebihan bayar ${rp(-d)} (dikembalikan)`:d>0?`Kurang bayar ${rp(d)} (ditagih)`:'Sesuai estimasi'}
+function kartuOrder(o){const uid=window.akun.uid,staf=!!window.peran,bisa=window.peran=='admin'||staf&&o.kurirUid==uid,perluStruk=o.s==1&&o.jenis!='Antar Pulang',aktif=bisa&&!o.batal&&!o.tunggu&&o.s<4;
+return`<article class="box" data-id="${o.id}"><div class="row"><b>${o.jenis}</b><b style="color:var(--p)">${status(o)}</b></div><p style="white-space:pre-line">${esc(o.isi)}</p>
+<ol class="tl">${['Dipesan','Dikonfirmasi','Dibeli','Diantar','Selesai'].map((t,i)=>`<li class="${i<=o.s?'on':''}">${t}</li>`).join('')}</ol>
+<small>Estimasi</small>${rincian(o.est)}${o.akhir?`<small>Tagihan akhir</small>${rincian(o.akhir)}<p class="err">${selisih(o)}</p>`:''}${o.foto?`<img src="${esc(o.foto)}" alt="Foto struk">`:''}
+<div class="chips">${staf&&!o.kurirUid?'<button class="pri" data-a="ambil">Ambil pesanan</button>':''}${bisa||o.uid==uid?'<button class="pri" data-a="chat">💬 Chat</button>':''}</div>
+${o.tunggu?`<p class="err">Harga ${rp(o.tunggu)} melebihi batas. Konfirmasi ke pelanggan sebelum membeli.</p>${bisa?`<div class="chips"><button data-a="wa">Chat pelanggan</button><button class="pri" data-a="setuju">Setujui</button><button data-a="batal">Batalkan</button></div>`:''}`:''}
+${aktif&&perluStruk?`<form class="struk" novalidate><label>Foto struk<input type="file" accept="image/*" name="foto"></label>${field('asli','Total harga asli di struk (Rp)','number','min="1" required')}<button class="pri">Simpan struk</button></form>`:''}
+<div class="chips">${aktif&&!perluStruk?`<button data-a="maju">Ubah ke ${['Dikonfirmasi','','Diantar','Selesai'][o.s]}</button>`:''}<button data-a="bagi">Bagikan rincian ke WhatsApp</button>${bisa?'<button data-a="hapus">Hapus</button>':''}</div></article>`}
+
+function render(){
+ if(map){map.remove();map=null}
+ $('#app').innerHTML=HAL[hal]();
+ $('#nav').innerHTML=[['🏠','Beranda'],['🍜','Makanan'],['📦','Barang'],['🛍️','Jastip'],['🛵','Antar Pulang'],['🧾','Pesanan']].map(x=>`<button data-hal="${x[1]}" ${x[1]==hal?'aria-current="page"':''}><b>${x[0]}</b>${x[1]}</button>`).join('');
+ pasangPeta();estimasi();
+}
+function buka(html){const d=$('#dlg');d.innerHTML=`<button data-a="tutup" aria-label="Tutup" style="float:right">✕</button>${html}`;if(!d.open)d.showModal()}
+
+// ===== CHECKOUT =====
+function checkout(d){draft=d;if(!window.akun)return buka('<h2>Masuk dulu</h2><p>Login diperlukan agar pesanan dan chat tersimpan di akun Anda.</p><button class="pri" data-a="masuk">Masuk dengan Google</button>');const u=muat('jk_user',{});
+buka(`<h2>Pembayaran</h2><form id="fc" novalidate>${field('pembeli','Nama')+field('wa','Nomor WhatsApp','tel','placeholder="08xxxxxxxxxx" required')+field('alamat',d.jenis=='Antar Pulang'?'Alamat pemesan':'Alamat antar')}<label>Metode bayar<select name="bayar"><option>COD</option><option>Transfer</option><option>QRIS</option></select></label>${field('cat','Catatan','text','')}<div id="ringkas"></div>${catatanFee}<p class="err" role="alert"></p><button class="pri">Kirim via WhatsApp</button></form>`);
+const f=$('#fc');f.pembeli.value=u.pembeli||'';f.wa.value=u.wa||'';f.alamat.value=d.alamat||'';ringkas()}
+function ringkas(){$('#ringkas').innerHTML=rincian(draft.est)}
+const dataForm=f=>Object.fromEntries(new FormData(f));
+function dariForm(f){const v=dataForm(f);return f.id=='fj'?hitungBiaya({barang:(+v.harga||0)*(+v.jumlah||0),km:+v.km,peserta:v.gabung?+v.peserta:1}):hitungBiaya({barang:0,km:+v.km,kendaraan:v.kendaraan,kenaFee:false})}
+function estimasi(){const f=$('#fj')||$('#fa');if(f)$('#est').innerHTML=rincian(dariForm(f))}
+function cek(f){const bad=[...f.elements].find(e=>e.willValidate&&(!e.checkValidity()||e.required&&!e.value.trim()));let m=bad?`Periksa isian "${bad.closest('label').textContent.trim()}".`:'';
+ if(!m&&f.id=='fj'&&+f.batas.value<+f.harga.value)m='Batas harga maksimal tidak boleh lebih kecil dari perkiraan harga.';
+ if(!m&&f.id=='fc'&&!/^(\+?62|0)8\d{7,12}$/.test(f.wa.value.replace(/[\s-]/g,'')))m='Nomor WhatsApp tidak valid. Contoh: 081234567890.';
+ const p=f.querySelector('.err');if(p)p.textContent=m;else if(m)toast(m);bad?.focus();return!m}
+
+// ===== WHATSAPP & STATUS =====
+const nomor=s=>s.replace(/\D/g,'').replace(/^0/,'62');
+const kirim=(no,t)=>window.open(`https://wa.me/${no}?text=${encodeURIComponent(t)}`,'_blank','noopener');
+const teks=b=>`Harga barang: ${rp(b.barang)}\nFee jastip: ${rp(b.fee)}\nOngkir: ${rp(b.ongkir)}\nTotal: ${rp(b.total)}`;
+const pesan=o=>`*Pesanan JastipKu (${o.jenis})*\n${o.isi}\nNama: ${o.pembeli}\nWA: ${o.wa}\nAlamat: ${o.alamat}\nBayar: ${o.bayar}\nCatatan: ${o.cat||'-'}\n\nEstimasi:\n${teks(o.est)}${o.akhir?`\n\nTagihan akhir:\n${teks(o.akhir)}\n${selisih(o)}`:''}`;
+function beliStruk(o,harga){o.akhir={...o.est,barang:harga};o.akhir.fee=hitungBiaya({barang:harga}).fee;o.akhir.total=harga+o.akhir.fee+o.est.ongkir;o.s=2;o.tunggu=0}
+function kompres(file){return new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(file);i.onload=()=>{const r=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};i.onerror=no;i.src=u})}
+
+// ===== EVENT =====
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.pin)return pilihPin(+d.pin);
+ if(b.id=='tema'){const t=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=t;return simpan('jk_tema',t)}
+ if(d.hal){hal=d.hal;render();return scrollTo(0,0)}
+ if(d.a=='tutup')return $('#dlg').close();
+ if(d.a=='yakin'){$('#dlg').close();return window.hapusAwan(d.id)}
+ const o=orders.find(o=>o.id==b.closest('[data-id]')?.dataset.id);if(!o)return;
+ if(d.a=='hapus')return buka(`<h3>Hapus pesanan ini?</h3><p>Riwayat dan foto struk ikut terhapus.</p><button class="pri" data-a="yakin" data-id="${o.id}">Hapus pesanan</button>`);
+ if(d.a=='bagi')return kirim(CFG.NOMOR_ADMIN,pesan(o));
+ if(d.a=='wa')return kirim(nomor(o.wa),`Halo ${o.pembeli}, harga di toko ${rp(o.tunggu)}, melebihi batas Anda. Apakah tetap dibeli?`);
+ if(d.a=='chat')return window.bukaChat(o);
+ if(d.a=='ambil')o.kurirUid=window.akun.uid;
+ if(d.a=='maju')o.s++;
+ if(d.a=='setuju')beliStruk(o,o.tunggu);
+ if(d.a=='batal'){o.batal=true;o.tunggu=0}
+ simpan('jk_orders',orders);render()});
+document.addEventListener('input',e=>{
+ if(e.target.id=='zona'&&e.target.value)$('#fa').km.value=e.target.value;
+ if(e.target.closest('#fj,#fa'))estimasi();if(e.target.closest('#fc'))ringkas()});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.id=='fchat')return window.kirimChat(f);if(!cek(f))return;const v=dataForm(f);
+ if(f.id=='fj')return checkout({jenis:f.dataset.jenis,alamat:v.alamat,batas:v.batas*v.jumlah,est:dariForm(f),isi:`${v.nama} x${v.jumlah}\nToko: ${v.toko}\nBatas per barang: ${rp(v.batas)}\n${v.gabung?'Gabung order: '+v.peserta+' peserta\n':''}Catatan titipan: ${v.note||'-'}${tautanPeta()}`});
+ if(f.id=='fa')return checkout({jenis:'Antar Pulang',est:dariForm(f),isi:`${v.jemput} ke ${v.tujuan}\nJam ${v.jam}, ${v.orang} penumpang, ${v.kendaraan}, ${v.km} km\nCatatan: ${v.note||'-'}${tautanPeta()}`});
+ if(f.id=='fc'){const o={...draft,...v,id:Date.now()*1000+Math.floor(Math.random()*1000),s:0,uid:window.akun.uid,kurirUid:''};orders.unshift(o);if(!simpan('jk_orders',orders)){orders.shift();return}
+  simpan('jk_user',{pembeli:v.pembeli,wa:v.wa});
+  kirim(CFG.NOMOR_ADMIN,pesan(o));$('#dlg').close();hal='Pesanan';render();return toast('Pesanan disimpan')}
+ // form struk
+ const o=orders.find(o=>o.id==f.closest('[data-id]').dataset.id),lama=JSON.stringify(o),file=f.foto.files[0],harga=+v.asli;
+ if(!file)return toast('Pilih foto struk dulu.');
+ try{o.foto=await kompres(file)}catch{return toast('Gambar tidak bisa dibaca.')}
+ if(o.batas&&harga>o.batas)o.tunggu=harga;else beliStruk(o,harga);
+ if(!simpan('jk_orders',orders))Object.assign(o,JSON.parse(lama));render()});
+document.documentElement.dataset.theme=muat('jk_tema','light');
+render();
+</script>
+<script type="module">
+// ===== FIREBASE =====
+const V='https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+const {initializeApp}=await import(V+'app.js');
+const A=await import(V+'auth.js'),F=await import(V+'firestore.js');
+const app=initializeApp({apiKey:"AIzaSyBVoguyZRfq9sLNDdKFdGi3kQtJfRCSqvo",authDomain:"khusus-jual-beli.firebaseapp.com",projectId:"khusus-jual-beli",storageBucket:"khusus-jual-beli.firebasestorage.app",messagingSenderId:"408236002898",appId:"1:408236002898:web:a728445393e967f085598b"});
+const auth=A.getAuth(app),db=F.getFirestore(app);
+let stopOrder,stopChat,lama={},chatId;
+const gagal=e=>{console.error(e);toast('Gagal: '+(e.code||e.message))};
+const ref=id=>F.doc(db,'orders',String(id));
+
+A.onAuthStateChanged(auth,async u=>{stopOrder?.();stopChat?.();orders=[];lama={};window.akun=u;window.peran='';
+ if($('#dlg').open&&!u)$('#dlg').close();
+ if(u){try{window.peran=(await F.getDoc(F.doc(db,'users',u.uid))).data()?.role||''}catch(e){gagal(e)}
+  const c=F.collection(db,'orders'),q=window.peran=='admin'?c:window.peran=='kurir'?F.query(c,F.where('kurirUid','in',['',u.uid])):F.query(c,F.where('uid','==',u.uid));
+  stopOrder=F.onSnapshot(q,snap=>{orders=snap.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);lama=Object.fromEntries(orders.map(o=>[o.id,JSON.stringify(o)]));if(hal=='Pesanan')render()},gagal);
+  if($('#dlg').open)checkout(draft)}
+ if(hal=='Pesanan')render()});
+
+// Tulis hanya pesanan yang berubah
+window.awanSimpan=()=>orders.forEach(o=>{const j=JSON.stringify(o);if(lama[o.id]===j)return;lama[o.id]=j;F.setDoc(ref(o.id),JSON.parse(j)).catch(gagal)});
+
+// Hapus chat dulu, baru pesanannya
+window.hapusAwan=async id=>{try{const c=await F.getDocs(F.collection(ref(id),'chats'));
+ for(let i=0;i<c.docs.length;i+=400){const b=F.writeBatch(db);c.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}
+ await F.deleteDoc(ref(id));toast('Pesanan dan chat terhapus')}catch(e){gagal(e)}};
+
+window.bukaChat=o=>{stopChat?.();chatId=o.id;
+ buka(`<h2>Chat pesanan</h2><small>${esc(o.jenis)}, ${esc(o.pembeli)}</small><div id="isi" aria-live="polite" style="height:50vh;overflow:auto;display:flex;flex-direction:column;gap:.4rem"></div><form id="fchat" class="bar"><input name="teks" maxlength="500" aria-label="Pesan" placeholder="Tulis pesan" required><button class="pri">Kirim</button></form>`);
+ stopChat=F.onSnapshot(F.query(F.collection(ref(o.id),'chats'),F.orderBy('t')),snap=>{const el=$('#isi');if(!el)return;
+  el.innerHTML=snap.docs.map(d=>{const m=d.data(),saya=m.uid==auth.currentUser.uid;return`<div style="align-self:flex-${saya?'end':'start'};max-width:80%;padding:.4rem .7rem;border-radius:12px;background:${saya?'#0fa37f33':'var(--bg)'}"><small>${esc(m.nama)}</small><br>${esc(m.teks)}</div>`}).join('');el.scrollTop=el.scrollHeight},gagal)};
+window.kirimChat=f=>{const teks=f.teks.value.trim();if(!teks)return;f.reset();F.addDoc(F.collection(ref(chatId),'chats'),{teks,uid:auth.currentUser.uid,nama:auth.currentUser.displayName||'Pengguna',t:F.serverTimestamp()}).catch(gagal)};
+$('#dlg').addEventListener('close',()=>stopChat?.());
+
+document.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;
+ if(a=='masuk')A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(gagal);
+ if(a=='keluar')A.signOut(auth).catch(gagal)});
+</script>
+</body>
+</html>
