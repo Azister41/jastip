@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>JastipKu Solo</title>
+<title>JastipKu</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -23,7 +23,10 @@ button:active{transform:scale(.97)}
 .pri{background:var(--a);border-color:var(--a);color:#1f1300;font-weight:700}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:var(--c);border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;border-radius:0;padding:.2rem;font-size:.65rem;min-width:0}
-nav button b{display:block;font-size:1.25rem}
+nav button b{display:block}
+nav button{color:var(--m)}
+nav svg{width:22px;height:22px;display:block;margin:2px auto 2px}
+.icons b svg{width:26px;height:26px}
 nav [aria-current]{color:var(--p);font-weight:700}
 main{padding:.6rem;display:grid;gap:.8rem}
 .box{background:var(--c);border-radius:14px;padding:1rem;box-shadow:0 1px 4px #0000000f;min-width:0}
@@ -66,7 +69,7 @@ body{padding-bottom:6rem}}
 <header><div class="wrap bar">
 <strong>JastipKu</strong>
 <span style="flex:1"></span>
-<button id="tema" aria-label="Ganti mode gelap atau terang">🌓</button>
+<button id="tema" aria-label="Ganti mode gelap atau terang">Tema</button>
 </div></header>
 <nav id="nav" aria-label="Menu utama"></nav>
 <main id="app" class="wrap"></main>
@@ -75,7 +78,7 @@ body{padding-bottom:6rem}}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // ===== KONFIGURASI: ubah di sini =====
-const CFG={PUSAT:[-7.5666,110.8243], // tengah kota Solo
+const CFG={PUSAT:[-2.5489,118.0149],ZOOM:5, // tengah Indonesia; peta bisa melompat ke lokasi pengguna
  TILE:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',RUTE:'https://router.project-osrm.org/route/v1/driving/',
  NOMOR_ADMIN:'6281234567890',FEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
  TARIF:{motor:{dasar:5000,km:2500},mobil:{dasar:12000,km:4500}}};
@@ -83,6 +86,14 @@ const CFG={PUSAT:[-7.5666,110.8243], // tengah kota Solo
 const $=s=>document.querySelector(s);
 const rp=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ikn=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IKON={
+Beranda:ikn('<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>'),
+Makanan:ikn('<path d="M4 17a8 8 0 0 1 16 0"/><path d="M2.5 20h19"/><path d="M12 9V7.5"/><path d="M10.8 5.5h2.4"/>'),
+Barang:ikn('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4"/><path d="M12 12v8"/>'),
+Jastip:ikn('<path d="M6 8h12l-1 12H7z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/>'),
+'Antar Pulang':ikn('<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>'),
+Pesanan:ikn('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 10h5M9.5 14h5"/>')};
 function toast(m){$('#toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',3000)}
 function muat(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 function simpan(k,v){if(k=='jk_orders'){window.awanSimpan?.();return true}try{localStorage.setItem(k,JSON.stringify(v));return true}catch{toast('Penyimpanan penuh atau diblokir. Hapus pesanan lama.');return false}}
@@ -103,12 +114,18 @@ const field=(n,l,type='text',extra='required')=>`<label>${l}<input name="${n}" t
 
 // ===== PETA =====
 let map,titik=[],pin=[],aktifPin=0,minta=0,labelPin=[];
-const blokPeta=(a,b)=>`<div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">📍 ${a}</button><button type="button" data-pin="1" aria-pressed="false">🏁 ${b}</button></div><div class="peta" id="peta"></div><small id="info" role="status">Pilih tombol, lalu ketuk peta. Jarak bisa juga diisi manual.</small>`;
+const blokPeta=(a,b)=>`<div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button></div><div class="peta" id="peta"></div><small id="info" role="status">Pilih tombol, lalu ketuk peta. Jarak bisa juga diisi manual.</small>`;
+function lokasiSaya(){if(!navigator.geolocation)return toast('Perangkat tidak mendukung lokasi. Geser peta manual saja.');
+ $('#info').textContent='Mencari lokasimu...';
+ navigator.geolocation.getCurrentPosition(pos=>{if(map)map.setView([pos.coords.latitude,pos.coords.longitude],14);
+  const i=$('#info');if(i)i.textContent='Peta di lokasimu. Pilih tombol pin, lalu ketuk peta.'},
+ ()=>{const i=$('#info');if(i)i.textContent='Lokasi tidak diizinkan. Geser dan perbesar peta manual, lalu ketuk untuk memasang pin.'},
+ {timeout:8000})}
 function pilihPin(n){aktifPin=n;document.querySelectorAll('[data-pin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pin==n))}
 function pasangPeta(){const el=$('#peta');titik=[];pin=[];aktifPin=0;minta++;if(!el)return;
  if(!window.L){el.textContent='Peta gagal dimuat. Isi jarak secara manual.';return}
  labelPin=el.previousElementSibling.dataset.label.split(',');
- map=L.map(el).setView(CFG.PUSAT,13);
+ map=L.map(el).setView(CFG.PUSAT,CFG.ZOOM);
  L.tileLayer(CFG.TILE,{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
  map.on('click',e=>{const n=aktifPin;titik[n]=e.latlng;
   if(pin[n])pin[n].setLatLng(e.latlng);else pin[n]=L.circleMarker(e.latlng,{radius:10,color:n?'#FF8A3D':'#0FA37F',fillOpacity:.8}).addTo(map).bindTooltip(labelPin[n],{permanent:true});
@@ -126,16 +143,16 @@ const formTitip=j=>{const[judul,nama,toko]=TITIP[j];return`<form id="fj" data-je
 <label class="qty">Gabung order, ongkir dibagi<input type="checkbox" name="gabung"></label>${field('peserta','Jumlah peserta (1-5)','number','min="1" max="5" value="2"')+field('alamat','Alamat antar')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div>${catatanFee}<p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`};
 
 const HAL={
-Beranda:()=>`<section class="box hero"><h2>Titip apa saja di Solo</h2><p>Biaya terlihat sebelum pesan.</p><small>Area layanan: Surakarta, Jawa Tengah</small></section>
-<section class="box icons">${[['🛍️','Jastip'],['🍜','Makanan'],['📦','Barang'],['🛵','Antar Pulang']].map(x=>`<button data-hal="${x[1]}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</section>
+Beranda:()=>`<section class="box hero"><h2>Titip apa saja, di mana saja</h2><p>Biaya terlihat sebelum pesan.</p><small>Bisa dipakai di kota mana pun, jarak dihitung dari pin peta.</small></section>
+<section class="box icons">${['Jastip','Makanan','Barang','Antar Pulang'].map(x=>`<button data-hal="${x}"><b>${IKON[x]}</b>${x}</button>`).join('')}</section>
 <section class="box"><h3>Cara kerja</h3><ol><li>Pilih layanan dan isi pesanan.</li><li>Bayar sesuai estimasi.</li><li>Tagihan akhir disesuaikan dengan struk.</li></ol></section>
-<section class="box"><h3>Testimoni (contoh)</h3><p>“Rinciannya jelas, selisih langsung dikembalikan.” Rina, Jebres</p><p>“Titip obat malam hari, cepat sampai.” Bayu, Laweyan</p></section>
+<section class="box"><h3>Testimoni (contoh)</h3><p>“Rinciannya jelas, selisih langsung dikembalikan.” Rina</p><p>“Titip obat malam hari, cepat sampai.” Bayu</p></section>
 <section class="box"><h3>Tanya jawab</h3>${[['Kenapa ada fee jastip?','Untuk tenaga, waktu antre, dan risiko membelikan barang.'],['Bagaimana jika harga di toko berbeda?','Tagihan mengikuti struk. Jika melewati batas harga, kami konfirmasi dulu sebelum membeli.'],['Bisa bayar di tempat?','Bisa: COD, transfer, atau QRIS.']].map(f=>`<details><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join('')}</section>
-<footer class="box">JastipKu, Surakarta<br><a href="https://wa.me/${CFG.NOMOR_ADMIN}" style="color:var(--p)">Hubungi admin lewat WhatsApp</a></footer>`,
+<footer class="box">JastipKu<br><a href="https://wa.me/${CFG.NOMOR_ADMIN}" style="color:var(--p)">Hubungi admin lewat WhatsApp</a></footer>`,
 Jastip:()=>formTitip('Jastip'),
 Makanan:()=>formTitip('Makanan'),
 Barang:()=>formTitip('Barang'),
-'Antar Pulang':()=>`<form id="fa" class="box" novalidate><h2>Antar pulang</h2>${field('jemput','Lokasi jemput')+field('tujuan','Tujuan')+field('jam','Jam jemput','time')+field('orang','Jumlah penumpang','number','min="1" max="6" value="1" required')}<label>Kendaraan<select name="kendaraan"><option value="motor">Motor</option><option value="mobil">Mobil</option></select></label><label>Zona<select id="zona"><option value="">Isi jarak sendiri</option><option value="3">Dalam kota (3 km)</option><option value="8">Pinggir kota (8 km)</option><option value="15">Sukoharjo/Karanganyar (15 km)</option></select></label>${blokPeta('Pin jemput','Pin tujuan')+field('km','Jarak (km)','number','min="0.1" step="0.1" value="3" required')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div><p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`,
+'Antar Pulang':()=>`<form id="fa" class="box" novalidate><h2>Antar pulang</h2>${field('jemput','Lokasi jemput')+field('tujuan','Tujuan')+field('jam','Jam jemput','time')+field('orang','Jumlah penumpang','number','min="1" max="6" value="1" required')}<label>Kendaraan<select name="kendaraan"><option value="motor">Motor</option><option value="mobil">Mobil</option></select></label><label>Perkiraan jarak<select id="zona"><option value="">Isi jarak sendiri</option><option value="3">Dekat (3 km)</option><option value="8">Sedang (8 km)</option><option value="15">Jauh (15 km)</option></select></label>${blokPeta('Pin jemput','Pin tujuan')+field('km','Jarak (km)','number','min="0.1" step="0.1" value="3" required')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div><p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`,
 Pesanan:()=>{const u=window.akun;if(!u)return'<div class="box"><p>Masuk untuk melihat pesanan.</p><button class="pri" data-a="masuk">Masuk dengan Google</button></div>';
 return`<div class="box">${esc(u.email)} (${window.peran||'pemesan'})<br><small>UID: ${u.uid}</small><br><button data-a="keluar">Keluar</button></div>`+(orders.length?orders.map(kartuOrder).join(''):'<div class="box">Belum ada pesanan.</div>')}};
 
@@ -145,7 +162,7 @@ function kartuOrder(o){const uid=window.akun.uid,staf=!!window.peran,bisa=window
 return`<article class="box" data-id="${o.id}"><div class="row"><b>${o.jenis}</b><b style="color:var(--p)">${status(o)}</b></div><p style="white-space:pre-line">${esc(o.isi)}</p>
 <ol class="tl">${['Dipesan','Dikonfirmasi','Dibeli','Diantar','Selesai'].map((t,i)=>`<li class="${i<=o.s?'on':''}">${t}</li>`).join('')}</ol>
 <small>Estimasi</small>${rincian(o.est)}${o.akhir?`<small>Tagihan akhir</small>${rincian(o.akhir)}<p class="err">${selisih(o)}</p>`:''}${o.foto?`<img src="${esc(o.foto)}" alt="Foto struk">`:''}
-<div class="chips">${staf&&!o.kurirUid?'<button class="pri" data-a="ambil">Ambil pesanan</button>':''}${bisa||o.uid==uid?'<button class="pri" data-a="chat">💬 Chat</button>':''}</div>
+<div class="chips">${staf&&!o.kurirUid?'<button class="pri" data-a="ambil">Ambil pesanan</button>':''}${bisa||o.uid==uid?'<button class="pri" data-a="chat">Chat</button>':''}</div>
 ${o.tunggu?`<p class="err">Harga ${rp(o.tunggu)} melebihi batas. Konfirmasi ke pelanggan sebelum membeli.</p>${bisa?`<div class="chips"><button data-a="wa">Chat pelanggan</button><button class="pri" data-a="setuju">Setujui</button><button data-a="batal">Batalkan</button></div>`:''}`:''}
 ${aktif&&perluStruk?`<form class="struk" novalidate><label>Foto struk<input type="file" accept="image/*" name="foto"></label>${field('asli','Total harga asli di struk (Rp)','number','min="1" required')}<button class="pri">Simpan struk</button></form>`:''}
 <div class="chips">${aktif&&!perluStruk?`<button data-a="maju">Ubah ke ${['Dikonfirmasi','','Diantar','Selesai'][o.s]}</button>`:''}<button data-a="bagi">Bagikan rincian ke WhatsApp</button>${bisa?'<button data-a="hapus">Hapus</button>':''}</div></article>`}
@@ -153,7 +170,7 @@ ${aktif&&perluStruk?`<form class="struk" novalidate><label>Foto struk<input type
 function render(){
  if(map){map.remove();map=null}
  $('#app').innerHTML=HAL[hal]();
- $('#nav').innerHTML=[['🏠','Beranda'],['🍜','Makanan'],['📦','Barang'],['🛍️','Jastip'],['🛵','Antar Pulang'],['🧾','Pesanan']].map(x=>`<button data-hal="${x[1]}" ${x[1]==hal?'aria-current="page"':''}><b>${x[0]}</b>${x[1]}</button>`).join('');
+ $('#nav').innerHTML=['Beranda','Makanan','Barang','Jastip','Antar Pulang','Pesanan'].map(x=>`<button data-hal="${x}" ${x==hal?'aria-current="page"':''}><b>${IKON[x]}</b>${x}</button>`).join('');
  pasangPeta();estimasi();
 }
 function buka(html){const d=$('#dlg');d.innerHTML=`<button data-a="tutup" aria-label="Tutup" style="float:right">✕</button>${html}`;if(!d.open)d.showModal()}
@@ -181,13 +198,14 @@ function kompres(file){return new Promise((ok,no)=>{const i=new Image,u=URL.crea
 
 // ===== EVENT =====
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.lokasi)return lokasiSaya();
  if(d.pin)return pilihPin(+d.pin);
  if(b.id=='tema'){const t=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=t;return simpan('jk_tema',t)}
  if(d.hal){hal=d.hal;render();return scrollTo(0,0)}
  if(d.a=='tutup')return $('#dlg').close();
  if(d.a=='yakin'){$('#dlg').close();return window.hapusAwan(d.id)}
  const o=orders.find(o=>o.id==b.closest('[data-id]')?.dataset.id);if(!o)return;
- if(d.a=='hapus')return buka(`<h3>Hapus pesanan ini?</h3><p>Riwayat dan foto struk ikut terhapus.</p><button class="pri" data-a="yakin" data-id="${o.id}">Hapus pesanan</button>`);
+ if(d.a=='hapus')return buka(`<h3>Hapus pesanan ini?</h3><p>Riwayat, foto struk, dan semua chat pesanan ini ikut terhapus permanen dari Firestore.</p><button class="pri" data-a="yakin" data-id="${o.id}">Hapus pesanan</button>`);
  if(d.a=='bagi')return kirim(CFG.NOMOR_ADMIN,pesan(o));
  if(d.a=='wa')return kirim(nomor(o.wa),`Halo ${o.pembeli}, harga di toko ${rp(o.tunggu)}, melebihi batas Anda. Apakah tetap dibeli?`);
  if(d.a=='chat')return window.bukaChat(o);
@@ -243,8 +261,8 @@ window.hapusAwan=async id=>{try{const c=await F.getDocs(F.collection(ref(id),'ch
 
 window.bukaChat=o=>{stopChat?.();chatId=o.id;
  buka(`<h2>Chat pesanan</h2><small>${esc(o.jenis)}, ${esc(o.pembeli)}</small><div id="isi" aria-live="polite" style="height:50vh;overflow:auto;display:flex;flex-direction:column;gap:.4rem"></div><form id="fchat" class="bar"><input name="teks" maxlength="500" aria-label="Pesan" placeholder="Tulis pesan" required><button class="pri">Kirim</button></form>`);
- stopChat=F.onSnapshot(F.query(F.collection(ref(o.id),'chats'),F.orderBy('t')),snap=>{const el=$('#isi');if(!el)return;
-  el.innerHTML=snap.docs.map(d=>{const m=d.data(),saya=m.uid==auth.currentUser.uid;return`<div style="align-self:flex-${saya?'end':'start'};max-width:80%;padding:.4rem .7rem;border-radius:12px;background:${saya?'#0fa37f33':'var(--bg)'}"><small>${esc(m.nama)}</small><br>${esc(m.teks)}</div>`}).join('');el.scrollTop=el.scrollHeight},gagal)};
+ stopChat=F.onSnapshot(F.query(F.collection(ref(o.id),'chats'),F.orderBy('t','desc'),F.limit(100)),snap=>{const el=$('#isi');if(!el)return;
+  el.innerHTML=snap.docs.slice().reverse().map(d=>{const m=d.data(),saya=m.uid==auth.currentUser.uid;return`<div style="align-self:flex-${saya?'end':'start'};max-width:80%;padding:.4rem .7rem;border-radius:12px;background:${saya?'#0fa37f33':'var(--bg)'}"><small>${esc(m.nama)}</small><br>${esc(m.teks)}</div>`}).join('');el.scrollTop=el.scrollHeight},gagal)};
 window.kirimChat=f=>{const teks=f.teks.value.trim();if(!teks)return;f.reset();F.addDoc(F.collection(ref(chatId),'chats'),{teks,uid:auth.currentUser.uid,nama:auth.currentUser.displayName||'Pengguna',t:F.serverTimestamp()}).catch(gagal)};
 $('#dlg').addEventListener('close',()=>stopChat?.());
 
