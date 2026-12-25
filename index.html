@@ -145,23 +145,29 @@ const field=(n,l,type='text',extra='required')=>`<label>${l}<input name="${n}" t
 
 // ===== PETA =====
 let map,titik=[],pin=[],aktifPin=0,minta=0,labelPin=[],posisiSaya=null;
-const blokPeta=(a,b)=>`<div class="bar"><input id="cari-lokasi" type="search" placeholder="Cari tempat, jalan, atau kota" aria-label="Cari lokasi" autocomplete="off"><button type="button" data-cari="1">Cari</button></div><div id="hasil-cari"></div><div class="bar"><button type="button" data-gmap="1">Cari di Google Maps</button><input id="link-gmap" type="text" placeholder="Tempel link Google Maps di sini" aria-label="Tempel link Google Maps" autocomplete="off"><button type="button" data-tempel="1">Tempel</button></div><div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button></div><div class="peta" id="peta"></div><small id="info" role="status">Dua pin wajib terpasang untuk bisa pesan. Cari tempat di atas, tempel link Google Maps, atau pilih tombol pin lalu ketuk peta.</small>`;
+const blokPeta=(a,b)=>`<div class="bar"><input id="cari-lokasi" type="search" placeholder="Cari tempat, jalan, atau kota" aria-label="Cari lokasi" autocomplete="off"><button type="button" data-cari="1">Cari</button></div><div id="hasil-cari"></div><div class="bar"><button type="button" data-gmap="1">Cari di Google Maps</button><input id="link-gmap" type="text" placeholder="Tempel link Google Maps di sini" aria-label="Tempel link Google Maps" autocomplete="off"><button type="button" data-tempel="1">Tempel</button></div><div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button><button type="button" data-gpspin="1">Pasang pin di GPS saya</button></div><div id="status-pin" role="status"></div><div class="peta" id="peta"></div><small id="info" role="status">Dua pin wajib terpasang untuk bisa pesan. Cari tempat di atas, tempel link Google Maps, atau pilih tombol pin lalu ketuk peta.</small>`;
 function lokasiSaya(){if(!navigator.geolocation)return toast('Perangkat tidak mendukung lokasi. Geser peta manual saja.');
  $('#info').textContent='Mencari lokasimu...';
  navigator.geolocation.getCurrentPosition(pos=>{posisiSaya={lat:pos.coords.latitude,lng:pos.coords.longitude};if(map)map.setView([posisiSaya.lat,posisiSaya.lng],14);
   const i=$('#info');if(i)i.textContent='Peta di lokasimu. Pilih tombol pin, lalu ketuk peta.'},
  ()=>{const i=$('#info');if(i)i.textContent='Lokasi tidak diizinkan. Geser dan perbesar peta manual, lalu ketuk untuk memasang pin.'},
  {timeout:8000})}
-function pilihPin(n){aktifPin=n;document.querySelectorAll('[data-pin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pin==n))}
+function pilihPin(n){aktifPin=n;document.querySelectorAll('[data-pin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pin==n));statusPin()}
+function statusPin(){const el=$('#status-pin');if(!el||!labelPin.length)return;
+ el.innerHTML=labelPin.map((l,n)=>`<small>${titik[n]?'Sudah':'Belum'}: ${l}${n==aktifPin&&!titik[n]?' (ketuk peta sekarang)':''}</small>`).join(' &middot; ')}
+function pinDiGps(){ambilPosisi().then(pos=>{if(!pos)return toast('GPS tidak diizinkan. Izinkan lokasi untuk aplikasi ini, atau ketuk peta manual.');
+ const ll=L.latLng(pos.lat,pos.lng);map.setView(ll,16);pasangPin(aktifPin,ll);toast(labelPin[aktifPin]+' terpasang di lokasi GPS kamu.')})}
 function pasangPeta(){const el=$('#peta');titik=[];pin=[];aktifPin=0;minta++;if(!el)return;
  if(!window.L){el.textContent='Peta gagal dimuat. Isi jarak secara manual.';return}
  labelPin=el.previousElementSibling.dataset.label.split(',');
  map=L.map(el).setView(CFG.PUSAT,CFG.ZOOM);
  L.tileLayer(CFG.TILE,{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
- map.on('click',e=>pasangPin(aktifPin,e.latlng))}
+ map.on('click',e=>pasangPin(aktifPin,e.latlng));statusPin();
+ ambilPosisi().then(pos=>{if(pos&&map&&!titik[0]&&!titik[1])map.setView([pos.lat,pos.lng],14)})}
 function pasangPin(n,latlng){titik[n]=latlng;
  if(pin[n])pin[n].setLatLng(latlng);else pin[n]=L.circleMarker(latlng,{radius:10,color:n?'#FF8A3D':'#0FA37F',fillOpacity:.8}).addTo(map).bindTooltip(labelPin[n],{permanent:true});
- if(!titik[1-n])pilihPin(1-n);else{const i=$('#app input[name=km]');
+ statusPin();
+ if(!titik[1-n])pilihPin(1-n);else{map.fitBounds(L.latLngBounds(titik).pad(.25));const i=$('#app input[name=km]');
   if(i){i.value=Math.max(.1,titik[0].distanceTo(titik[1])*1.3/1000).toFixed(1);i.readOnly=true;estimasi()}
   hitungJarak()}}
 function bukaGmap(){const q=$('#cari-lokasi').value.trim(),c=map?map.getCenter():null;
@@ -405,6 +411,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.cari)return cariLokasi();
  if(d.hasil){const ll=L.latLng(+b.dataset.lat,+b.dataset.lng);map.setView(ll,16);$('#hasil-cari').innerHTML='';return pasangPin(aktifPin,ll)}
  if(d.lokasi)return lokasiSaya();
+ if(d.gpspin)return pinDiGps();
  if(d.pin)return pilihPin(+d.pin);
  if(b.id=='tema'){const t=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=t;return simpan('jk_tema',t)}
  if(d.hal){hal=d.hal;render();return scrollTo(0,0)}
