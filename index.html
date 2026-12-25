@@ -143,11 +143,11 @@ const catatanFee='<small>Fee dihitung dari tenaga, waktu antre, dan risiko. Harg
 const field=(n,l,type='text',extra='required')=>`<label>${l}<input name="${n}" type="${type}" ${extra}></label>`;
 
 // ===== PETA =====
-let map,titik=[],pin=[],aktifPin=0,minta=0,labelPin=[];
+let map,titik=[],pin=[],aktifPin=0,minta=0,labelPin=[],posisiSaya=null;
 const blokPeta=(a,b)=>`<div class="bar"><input id="cari-lokasi" type="search" placeholder="Cari tempat, jalan, atau kota" aria-label="Cari lokasi" autocomplete="off"><button type="button" data-cari="1">Cari</button></div><div id="hasil-cari"></div><div class="bar"><button type="button" data-gmap="1">Cari di Google Maps</button><input id="link-gmap" type="text" placeholder="Tempel link Google Maps di sini" aria-label="Tempel link Google Maps" autocomplete="off"><button type="button" data-tempel="1">Tempel</button></div><div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button></div><div class="peta" id="peta"></div><small id="info" role="status">Cari tempat di atas, atau pilih tombol pin lalu ketuk peta. Jarak bisa juga diisi manual.</small>`;
 function lokasiSaya(){if(!navigator.geolocation)return toast('Perangkat tidak mendukung lokasi. Geser peta manual saja.');
  $('#info').textContent='Mencari lokasimu...';
- navigator.geolocation.getCurrentPosition(pos=>{if(map)map.setView([pos.coords.latitude,pos.coords.longitude],14);
+ navigator.geolocation.getCurrentPosition(pos=>{posisiSaya={lat:pos.coords.latitude,lng:pos.coords.longitude};if(map)map.setView([posisiSaya.lat,posisiSaya.lng],14);
   const i=$('#info');if(i)i.textContent='Peta di lokasimu. Pilih tombol pin, lalu ketuk peta.'},
  ()=>{const i=$('#info');if(i)i.textContent='Lokasi tidak diizinkan. Geser dan perbesar peta manual, lalu ketuk untuk memasang pin.'},
  {timeout:8000})}
@@ -162,7 +162,8 @@ function pasangPin(n,latlng){titik[n]=latlng;
  if(pin[n])pin[n].setLatLng(latlng);else pin[n]=L.circleMarker(latlng,{radius:10,color:n?'#FF8A3D':'#0FA37F',fillOpacity:.8}).addTo(map).bindTooltip(labelPin[n],{permanent:true});
  if(!titik[1-n])pilihPin(1-n);else hitungJarak()}
 function bukaGmap(){const q=$('#cari-lokasi').value.trim(),c=map?map.getCenter():null;
- const url=q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)
+ const dekat=posisiSaya?` near ${posisiSaya.lat},${posisiSaya.lng}`:'';
+ const url=q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q+dekat)
   :'https://www.google.com/maps/@'+(c?c.lat+','+c.lng:'-2.5,118')+',14z';
  window.open(url,'_blank');toast('Cari tempatnya di Google Maps, tekan Bagikan, salin link, lalu kembali dan tempel di kolom link.')}
 function koordinatDariLink(teks){const pola=[/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,/@(-?\d+\.\d+),(-?\d+\.\d+)/,/[?&](?:q|query|ll|center)=(-?\d+\.\d+),(-?\d+\.\d+)/,/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/];
@@ -173,12 +174,22 @@ function pakaiLinkGmap(teks){const ll=koordinatDariLink(teks||'');
 async function tempelLink(){try{const teks=await navigator.clipboard.readText();
   if(pakaiLinkGmap(teks))$('#link-gmap').value=''}
  catch{toast('Browser tidak mengizinkan baca clipboard. Tekan lama kolom link, lalu pilih Tempel.')}}
+function ambilPosisi(){return new Promise(res=>{if(posisiSaya)return res(posisiSaya);
+ if(!navigator.geolocation)return res(null);
+ navigator.geolocation.getCurrentPosition(p=>{posisiSaya={lat:p.coords.latitude,lng:p.coords.longitude};res(posisiSaya)},
+  ()=>res(null),{timeout:5000,maximumAge:120000})})}
 async function cariLokasi(){const q=$('#cari-lokasi').value.trim(),box=$('#hasil-cari');
  if(q.length<3)return toast('Ketik minimal 3 huruf untuk mencari lokasi.');
- box.innerHTML='<small>Mencari...</small>';
- try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=id&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(8000)});
-  const hasil=await r.json();
-  box.innerHTML=hasil.length?hasil.map(h=>`<button type="button" data-hasil="1" data-lat="${h.lat}" data-lng="${h.lon}">${esc(h.display_name)}</button>`).join('')
+ box.innerHTML='<small>Mencari di sekitar lokasimu...</small>';
+ const pos=await ambilPosisi();
+ const cari=async(batas)=>{let url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=id&q='+encodeURIComponent(q);
+  if(pos&&batas){const d=.18;url+=`&viewbox=${pos.lng-d},${pos.lat+d},${pos.lng+d},${pos.lat-d}&bounded=1`}
+  const r=await fetch(url,{signal:AbortSignal.timeout(8000)});return r.json()};
+ try{let hasil=pos?await cari(true):[];
+  if(!hasil.length)hasil=await cari(false);
+  if(pos){const rad=x=>x*Math.PI/180,jarak=h=>{const a=Math.sin(rad(h.lat-pos.lat)/2)**2+Math.cos(rad(pos.lat))*Math.cos(rad(h.lat))*Math.sin(rad(h.lon-pos.lng)/2)**2;return 12742*Math.asin(Math.sqrt(a))};
+   hasil=hasil.map(h=>({...h,km:jarak(h)})).sort((a,b)=>a.km-b.km)}
+  box.innerHTML=hasil.length?hasil.slice(0,6).map(h=>`<button type="button" data-hasil="1" data-lat="${h.lat}" data-lng="${h.lon}">${esc(h.display_name)}${h.km!=null?` <small>(${h.km<1?Math.round(h.km*1000)+' m':h.km.toFixed(1)+' km'} dari kamu)</small>`:''}</button>`).join('')
    :'<small>Tidak ketemu. Coba tambah nama kota, contoh: "Alfamart, Bandung".</small>'}
  catch{box.innerHTML='<small>Pencarian gagal, koneksi bermasalah. Pasang pin manual di peta saja.</small>'}}
 async function hitungJarak(){const no=++minta,[a,b]=titik;$('#info').textContent='Menghitung jarak...';let km,ket='lewat jalan';
