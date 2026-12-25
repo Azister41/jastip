@@ -80,7 +80,7 @@ body{padding-bottom:6rem}}
 // ===== KONFIGURASI: ubah di sini =====
 const CFG={PUSAT:[-2.5489,118.0149],ZOOM:5, // tengah Indonesia; peta bisa melompat ke lokasi pengguna
  TILE:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',RUTE:'https://router.project-osrm.org/route/v1/driving/',
- NOMOR_ADMIN:'6281234567890',FEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
+ NOMOR_ADMIN:'6281234567890',EMAIL_ADMIN:['azister41@gmail.com'], // akun ini otomatis admin, sama seperti di rulesFEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
  TARIF:{motor:{dasar:5000,km:2500},mobil:{dasar:12000,km:4500}}};
 // ===== UTILS & STORAGE =====
 const $=s=>document.querySelector(s);
@@ -246,6 +246,7 @@ const ref=id=>F.doc(db,'orders',String(id));
 A.onAuthStateChanged(auth,async u=>{stopOrder?.();stopChat?.();orders=[];lama={};window.akun=u;window.peran='';
  if($('#dlg').open&&!u)$('#dlg').close();
  if(u){try{window.peran=(await F.getDoc(F.doc(db,'users',u.uid))).data()?.role||''}catch(e){gagal(e)}
+  if(CFG.EMAIL_ADMIN.includes(u.email))window.peran='admin';
   const c=F.collection(db,'orders'),q=window.peran=='admin'?c:window.peran=='kurir'?F.query(c,F.where('kurirUid','in',['',u.uid])):F.query(c,F.where('uid','==',u.uid));
   stopOrder=F.onSnapshot(q,snap=>{orders=snap.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);lama=Object.fromEntries(orders.map(o=>[o.id,JSON.stringify(o)]));if(hal=='Pesanan')render()},gagal);
   if($('#dlg').open)checkout(draft)}
