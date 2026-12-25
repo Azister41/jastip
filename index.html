@@ -4,67 +4,82 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JastipKu</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--p:#0FA37F;--a:#FF8A3D;--bg:#F6F8FA;--c:#fff;--t:#1F2937;--m:#64748b;--l:#e5e7eb;color-scheme:light}
-[data-theme=dark]{--bg:#0f1720;--c:#1a2430;--t:#e8eef4;--m:#9aabbd;--l:#2c3a49;color-scheme:dark}
+:root{--p:#5B8C5A;--a:#E8A87C;--bg:#FAF5EA;--c:#FFFDF7;--t:#2E2A26;--m:#8A7F72;--l:#EDE3D3;
+--sage:#E3EDD8;--peach:#FBE3D3;--lav:#E4E1F5;--butter:#F7EBC8;color-scheme:light}
+[data-theme=dark]{--bg:#211D18;--c:#2C2620;--t:#F3EBDD;--m:#B4A48F;--l:#453B30;
+--sage:#33402E;--peach:#4A3527;--lav:#37334D;--butter:#4A3F26;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
-body{font:14px/1.5 Poppins,system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:5rem}
-header{position:sticky;top:0;z-index:5;background:linear-gradient(#0b7d62,var(--p));color:#fff;padding:.6rem;padding-top:calc(.6rem + env(safe-area-inset-top))}
+body{font:14px/1.55 Poppins,system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:6.5rem}
+h1,h2,h3,header strong{font-family:Quicksand,Poppins,sans-serif;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.45rem;line-height:1.25}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);padding:.7rem 1rem;padding-top:calc(.7rem + env(safe-area-inset-top))}
+header strong{font-size:1.25rem}
+header strong::after{content:"";display:inline-block;width:.45em;height:.45em;margin-left:.15em;border-radius:0 60% 0 60%;background:var(--p);transform:rotate(-20deg)}
+#tema{border:0;background:var(--c);box-shadow:0 2px 10px #7a5c2e14;border-radius:999px;padding:.35rem .9rem;min-height:38px}
 .wrap{max-width:68rem;margin:auto}
 .bar{display:flex;gap:.5rem;align-items:center}
 .bar input{flex:1;min-width:0}
-button,input,select,textarea{font:inherit;min-height:44px;border-radius:12px;border:1px solid var(--l);background:var(--c);color:var(--t);padding:.5rem .8rem}
+button,input,select,textarea{font:inherit;min-height:46px;border-radius:16px;border:1.5px solid var(--l);background:var(--c);color:var(--t);padding:.55rem .9rem}
+input,select,textarea{background:color-mix(in srgb,var(--bg) 55%,var(--c))}
 button{cursor:pointer;transition:.2s}
-button:hover{filter:brightness(.95)}
+button:hover{filter:brightness(.98)}
 button:active{transform:scale(.97)}
 :focus-visible{outline:3px solid var(--a);outline-offset:2px}
-.pri{background:var(--a);border-color:var(--a);color:#1f1300;font-weight:700}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:var(--c);border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;padding:.2rem;font-size:.65rem;min-width:0}
+.pri{background:#2E2A26;border-color:#2E2A26;color:#FFF8EC;font-weight:600;border-radius:999px;padding:.7rem 1.4rem;box-shadow:0 6px 16px #2e2a2633}
+[data-theme=dark] .pri{background:#F3EBDD;border-color:#F3EBDD;color:#2E2A26}
+nav{position:fixed;bottom:calc(.7rem + env(safe-area-inset-bottom));left:.7rem;right:.7rem;z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:var(--c);border:1px solid var(--l);border-radius:26px;box-shadow:0 10px 30px #7a5c2e22;padding:.35rem}
+nav button{border:0;border-radius:20px;padding:.3rem .1rem;font-size:.62rem;min-width:0;color:var(--m);background:transparent;min-height:52px}
 nav button b{display:block}
-nav button{color:var(--m)}
-nav svg{width:22px;height:22px;display:block;margin:2px auto 2px}
+nav svg{width:22px;height:22px;display:block;margin:2px auto}
 .icons b svg{width:26px;height:26px}
-nav [aria-current]{color:var(--p);font-weight:700}
-main{padding:.6rem;display:grid;gap:.8rem}
-.box{background:var(--c);border-radius:14px;padding:1rem;box-shadow:0 1px 4px #0000000f;min-width:0}
-.hero{background:var(--a);color:#1f1300}
-.icons{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
-.icons button{border:0;padding:.2rem;font-size:.75rem}
-.icons b{display:grid;place-items:center;width:3.2rem;height:3.2rem;margin:auto;border-radius:18px;background:#0fa37f22;font-size:1.6rem}
+nav [aria-current]{color:var(--t);font-weight:600;background:var(--sage)}
+main{padding:.4rem 1rem 1rem;display:grid;gap:1rem}
+.box{background:var(--c);border:1px solid var(--l);border-radius:26px;padding:1.2rem;box-shadow:0 4px 18px #7a5c2e0d;min-width:0}
+.hero{display:flex;gap:1rem;align-items:center;background:linear-gradient(135deg,var(--sage),var(--butter));border:0;padding:1.4rem}
+.hero h2{font-size:1.7rem}
+.hero .maskot{flex:0 0 7rem}
+.maskot svg{width:100%;height:auto;display:block}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:.4rem}
+.icons button{border:0;padding:.3rem .1rem;font-size:.75rem;background:transparent}
+.icons b{display:grid;place-items:center;width:3.6rem;height:3.6rem;margin:0 auto .35rem;border-radius:22px;background:var(--sage)}
+.icons button:nth-child(2) b{background:var(--peach)}
+.icons button:nth-child(3) b{background:var(--lav)}
+.icons button:nth-child(4) b{background:var(--butter)}
 .qty{display:flex;justify-content:space-between;align-items:center;gap:.4rem}
 #hasil-cari{display:grid;gap:.3rem}
-#hasil-cari button{text-align:left;font-size:.82rem}
+#hasil-cari button{text-align:left;font-size:.82rem;border-radius:14px}
 .chips{display:flex;gap:.4rem;flex-wrap:wrap}
-form{display:grid;gap:.6rem}
-label{display:grid;gap:.2rem;font-weight:500}
+.chips button{border-radius:999px;min-height:40px}
+form{display:grid;gap:.7rem}
+label{display:grid;gap:.25rem;font-weight:500}
 input,select,textarea{width:100%}
-[type=checkbox]{width:1.2rem;min-height:1.2rem}
+[type=checkbox]{width:1.2rem;min-height:1.2rem;accent-color:var(--p)}
 .row{display:flex;justify-content:space-between;gap:1rem}
-.row.tot{border-top:1px dashed var(--l);font-weight:700;font-size:1.05rem;padding-top:.4rem;margin-top:.3rem}
-small{color:var(--m)}.hero small{color:inherit}
-.err{color:#dc2626;font-weight:500}
-details{border-bottom:1px solid var(--l);padding:.6rem 0}
+.row.tot{border-top:1.5px dashed var(--l);font-weight:700;font-size:1.05rem;padding-top:.5rem;margin-top:.3rem}
+small{color:var(--m)}.hero small{color:inherit;opacity:.75}
+.err{color:#C0392B;font-weight:500}
+details{border-bottom:1px solid var(--l);padding:.7rem 0}
 summary{cursor:pointer;font-weight:500}
+ol{padding-left:1.2rem;display:grid;gap:.3rem}
 .tl{display:grid;grid-template-columns:repeat(5,1fr);list-style:none;padding:0;text-align:center;font-size:.65rem}
 .tl li{border-top:4px solid var(--l);padding-top:.3rem}
 .tl .on{border-color:var(--p);font-weight:700}
-img{max-width:100%;border-radius:12px}
-dialog{border:0;background:var(--c);color:var(--t);padding:1rem;width:100%;max-width:100%;max-height:88vh;margin:auto 0 0;border-radius:16px 16px 0 0;overflow:auto}
-dialog::backdrop{background:#0008}
-#toast{position:fixed;top:5rem;left:50%;transform:translateX(-50%);background:#111c;color:#fff;padding:.6rem 1rem;border-radius:12px;z-index:9;width:max-content;max-width:90%}
+img{max-width:100%;border-radius:18px}
+dialog{border:0;background:var(--c);color:var(--t);padding:1.2rem;width:100%;max-width:100%;max-height:88vh;margin:auto 0 0;border-radius:28px 28px 0 0;overflow:auto}
+dialog::backdrop{background:#2e2a2666}
+#toast{position:fixed;top:5rem;left:50%;transform:translateX(-50%);background:#2E2A26;color:#FFF8EC;padding:.65rem 1.1rem;border-radius:999px;z-index:9;width:max-content;max-width:90%;box-shadow:0 8px 24px #2e2a2640}
 #toast:empty{display:none}
-@media(min-width:480px){main{padding:1rem}}
 @media(min-width:768px){
-dialog{width:26rem;height:100%;max-height:100%;margin:0 0 0 auto;border-radius:16px 0 0 16px}
-nav{position:sticky;top:4.2rem;bottom:auto;display:flex;justify-content:center}
-nav button{font-size:.85rem;padding:.5rem 1rem}nav b{display:none!important}
-body{padding-bottom:6rem}}
+dialog{width:26rem;height:100%;max-height:100%;margin:0 0 0 auto;border-radius:28px 0 0 28px}
+nav{left:50%;right:auto;transform:translateX(-50%);width:min(44rem,94vw)}
+nav button{font-size:.8rem}
+.hero .maskot{flex-basis:10rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.peta{height:16rem;border-radius:12px;position:relative;z-index:0;isolation:isolate}
-[data-pin][aria-pressed=true]{border-color:var(--p);color:var(--p);font-weight:700}
+.peta{height:16rem;border-radius:20px;position:relative;z-index:0;isolation:isolate;border:1px solid var(--l)}
+[data-pin][aria-pressed=true]{background:var(--sage);border-color:var(--p);color:var(--t);font-weight:600}
 </style>
 </head>
 <body>
@@ -82,7 +97,7 @@ body{padding-bottom:6rem}}
 // ===== KONFIGURASI: ubah di sini =====
 const CFG={PUSAT:[-2.5489,118.0149],ZOOM:5, // tengah Indonesia; peta bisa melompat ke lokasi pengguna
  TILE:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',RUTE:'https://router.project-osrm.org/route/v1/driving/',
- NOMOR_ADMIN:'6281234567890',EMAIL_ADMIN:['azister41@gmail.com'], // akun ini otomatis admin, sama seperti di rulesFEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
+ NOMOR_ADMIN:'6281234567890',EMAIL_ADMIN:['azister41@gmail.com'],FEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
  TARIF:{motor:{dasar:5000,km:2500},mobil:{dasar:12000,km:4500}}};
 // ===== UTILS & STORAGE =====
 const $=s=>document.querySelector(s);
@@ -96,6 +111,19 @@ Barang:ikn('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4"/><path d=
 Jastip:ikn('<path d="M6 8h12l-1 12H7z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/>'),
 'Antar Pulang':ikn('<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>'),
 Pesanan:ikn('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 10h5M9.5 14h5"/>')};
+const MASKOT=`<svg viewBox="0 0 120 110" fill="none" stroke="#2E2A26" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M60 22c-2-6-7-9-13-9 1 6 5 10 13 9z" fill="#A8C69F"/>
+<path d="M60 22c2-6 7-9 13-9-1 6-5 10-13 9z" fill="#C4DDB8"/>
+<path d="M28 88c-4-26 8-62 32-62s36 36 32 62c-14 5-50 5-64 0z" fill="#FFFDF7"/>
+<path d="M44 58q4 4 8 0M68 58q4 4 8 0"/>
+<path d="M56 68q4 3 8 0"/>
+<circle cx="40" cy="66" r="4" fill="#F6C6A5" stroke="none"/>
+<circle cx="80" cy="66" r="4" fill="#F6C6A5" stroke="none"/>
+<path d="M34 84q-6 2-9-3M86 84q6 2 9-3"/>
+<path d="M92 78h16l-2 20H94z" fill="#FBE3D3"/>
+<path d="M97 78v-3a3.5 3.5 0 0 1 7 0v3"/>
+<path d="M8 98q3-8 7-9M14 98q0-9 5-12M104 100q2-7 6-8" stroke="#7FA36F"/>
+<path d="M6 100h108" stroke="#D8C7A8"/></svg>`;
 function toast(m){$('#toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',3000)}
 function muat(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 function simpan(k,v){if(k=='jk_orders'){window.awanSimpan?.();return true}try{localStorage.setItem(k,JSON.stringify(v));return true}catch{toast('Penyimpanan penuh atau diblokir. Hapus pesanan lama.');return false}}
@@ -166,7 +194,7 @@ const formTitip=j=>{const[judul,nama,toko]=TITIP[j];return`<form id="fj" data-je
 <label class="qty">Gabung order, ongkir dibagi<input type="checkbox" name="gabung"></label>${field('peserta','Jumlah peserta (1-5)','number','min="1" max="5" value="2"')+field('alamat','Alamat antar')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div>${catatanFee}<p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`};
 
 const HAL={
-Beranda:()=>`<section class="box hero"><h2>Titip apa saja, di mana saja</h2><p>Biaya terlihat sebelum pesan.</p><small>Bisa dipakai di kota mana pun, jarak dihitung dari pin peta.</small></section>
+Beranda:()=>`<section class="box hero"><div><h2>Titip apa saja, di mana saja</h2><p>Biaya terlihat sebelum pesan.</p><small>Bisa dipakai di kota mana pun, jarak dihitung dari pin peta.</small></div><div class="maskot">${MASKOT}</div></section>
 <section class="box icons">${['Jastip','Makanan','Barang','Antar Pulang'].map(x=>`<button data-hal="${x}"><b>${IKON[x]}</b>${x}</button>`).join('')}</section>
 <section class="box"><h3>Cara kerja</h3><ol><li>Pilih layanan dan isi pesanan.</li><li>Bayar sesuai estimasi.</li><li>Tagihan akhir disesuaikan dengan struk.</li></ol></section>
 <section class="box"><h3>Testimoni (contoh)</h3><p>“Rinciannya jelas, selisih langsung dikembalikan.” Rina</p><p>“Titip obat malam hari, cepat sampai.” Bayu</p></section>
