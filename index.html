@@ -190,6 +190,32 @@ function koordinatDariLink(teks){teks=String(teks||'');let m;
  return null}
 const bersihNama=s=>{try{s=decodeURIComponent(String(s||'').replace(/\+/g,' '))}catch{s=String(s||'').replace(/\+/g,' ')}
  return s.replace(/\s*[-|]\s*Google Maps.*$/i,'').replace(/^Lihat\s+/i,'').replace(/\s+di Google Maps$/i,'').replace(/\s+/g,' ').trim()};
+// Plus code Google Maps (mis. 6Q3H+79H) didekode sendiri; kode pendek
+// dipulihkan memakai titik acuan terdekat (GPS, pin toko, atau tengah peta).
+const AB_OLC='23456789CFGHJMPQRVWX';
+function decodePlusFull(code){code=code.replace('+','').toUpperCase();
+ let lat=-90,lng=-180,latRes=20,lngRes=20;
+ for(let i=0;i<Math.min(code.length,10);i+=2){lat+=AB_OLC.indexOf(code[i])*latRes;lng+=AB_OLC.indexOf(code[i+1])*lngRes;
+  if(i<8){latRes/=20;lngRes/=20}}
+ let latGrid=latRes/5,lngGrid=lngRes/4;
+ for(let i=10;i<code.length;i++){const v=AB_OLC.indexOf(code[i]);
+  lat+=Math.floor(v/4)*latGrid;lng+=(v%4)*lngGrid;latGrid/=5;lngGrid/=4}
+ const h=code.length<=10?latRes:latGrid*5,w=code.length<=10?lngRes:lngGrid*4;
+ return latLngValid(lat+h/2,lng+w/2)}
+function titikDariPlusCode(teks,ref){const m=String(teks||'').toUpperCase()
+  .match(/\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/);
+ if(!m)return null;const code=m[0],sep=code.indexOf('+');
+ if(sep>=8)return decodePlusFull(code);
+ if(!ref)return null;
+ const prefixLen=8-sep;let lat=ref.lat+90,lng=ref.lng+180,full='',latRes=20,lngRes=20;
+ for(let i=0;i<4;i++){const la=Math.floor(lat/latRes),lo=Math.floor(lng/lngRes);
+  full+=AB_OLC[la]+AB_OLC[lo];lat-=la*latRes;lng-=lo*lngRes;latRes/=20;lngRes/=20}
+ const c=decodePlusFull(full.slice(0,prefixLen)+code);if(!c)return null;
+ const res=Math.pow(20,2-prefixLen/2);let la=c.lat,lo=c.lng;
+ if(la-ref.lat>res/2)la-=res;else if(ref.lat-la>res/2)la+=res;
+ if(lo-ref.lng>res/2)lo-=res;else if(ref.lng-lo>res/2)lo+=res;
+ return latLngValid(la,lo)}
+const acuanPlus=()=>posisiSaya||titik[0]||titik[1]||(map?map.getCenter():null);
 function namaDariUrl(url){if(!url)return'';let m=url.match(/\/maps\/(?:place|search)\/([^/@?#]+)/);
  if(m)return bersihNama(m[1]);
  m=url.match(/[?&](?:query|q|destination|daddr)=([^&#]+)/i);
@@ -222,7 +248,10 @@ async function cariTempat(nama){const pendek=nama.split(',')[0].trim();
     display_name:[f.properties.name,f.properties.street,f.properties.city,f.properties.state].filter(Boolean).join(', ')}));
    if(h.length)return h}catch{}}
  return[]}
-async function pinDariNama(nama){toast(`Link terbaca sebagai "${nama}". Mencari titiknya di peta...`);
+async function pinDariNama(nama){const plus=titikDariPlusCode(nama,acuanPlus()||await ambilPosisi());
+ if(plus&&map){pasangDariKoordinat(plus);return true}
+ nama=nama.replace(/\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/i,'').replace(/^[\s,]+/,'').trim()||nama;
+ toast(`Link terbaca sebagai "${nama}". Mencari titiknya di peta...`);
  try{const hasil=await cariTempat(nama);
   if(hasil.length){const h=hasil[0],ll=L.latLng(+h.lat,+h.lon);map.setView(ll,16);pasangPin(aktifPin,ll);
    infoPeta(`Pin dipasang dari hasil pencarian "${nama}": ${h.display_name}. Periksa titiknya, ketuk peta untuk menggeser pin bila kurang tepat.`);
@@ -240,6 +269,8 @@ function pakaiLinkGmap(teksAsli){const teks=String(teksAsli||'').trim();if(!teks
  const ll=koordinatDariLink(url)||koordinatDariLink(teks);
  if(!map)return gagalLink('Peta belum termuat, jadi pin belum bisa dipasang. Periksa koneksi lalu buka lagi halaman ini, atau isi jarak manual.');
  if(ll){pasangDariKoordinat(ll);return true}
+ const plus=titikDariPlusCode(teks,acuanPlus());
+ if(plus){pasangDariKoordinat(plus);return true}
  if(url&&/goo\.gl/.test(url)&&window.JastipKuAndroid?.resolveLink){
   konteksLink=nama;prosesLink=teks;toast('Mengurai link Google Maps...');
   try{window.JastipKuAndroid.resolveLink(url)}catch{prosesLink='';
@@ -269,6 +300,8 @@ function ambilPosisi(){return new Promise(res=>{if(posisiSaya)return res(posisiS
   ()=>res(null),{timeout:5000,maximumAge:120000})})}
 async function cariLokasi(){const q=$('#cari-lokasi').value.trim(),box=$('#hasil-cari');
  if(q.length<3)return toast('Ketik minimal 3 huruf untuk mencari lokasi.');
+ const plus=titikDariPlusCode(q,acuanPlus()||await ambilPosisi());
+ if(plus&&map){box.innerHTML='';pasangDariKoordinat(plus);return}
  box.innerHTML='<small>Mencari di sekitar lokasimu...</small>';
  try{const hasil=await cariNominatim(q);
   box.innerHTML=hasil.length?hasil.slice(0,6).map(h=>`<button type="button" data-hasil="1" data-lat="${h.lat}" data-lng="${h.lon}">${esc(h.display_name)}${h.km!=null?` <small>(${h.km<1?Math.round(h.km*1000)+' m':h.km.toFixed(1)+' km'} dari kamu)</small>`:''}</button>`).join('')
