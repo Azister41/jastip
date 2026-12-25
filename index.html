@@ -35,6 +35,8 @@ main{padding:.6rem;display:grid;gap:.8rem}
 .icons button{border:0;padding:.2rem;font-size:.75rem}
 .icons b{display:grid;place-items:center;width:3.2rem;height:3.2rem;margin:auto;border-radius:18px;background:#0fa37f22;font-size:1.6rem}
 .qty{display:flex;justify-content:space-between;align-items:center;gap:.4rem}
+#hasil-cari{display:grid;gap:.3rem}
+#hasil-cari button{text-align:left;font-size:.82rem}
 .chips{display:flex;gap:.4rem;flex-wrap:wrap}
 form{display:grid;gap:.6rem}
 label{display:grid;gap:.2rem;font-weight:500}
@@ -114,7 +116,7 @@ const field=(n,l,type='text',extra='required')=>`<label>${l}<input name="${n}" t
 
 // ===== PETA =====
 let map,titik=[],pin=[],aktifPin=0,minta=0,labelPin=[];
-const blokPeta=(a,b)=>`<div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button></div><div class="peta" id="peta"></div><small id="info" role="status">Pilih tombol, lalu ketuk peta. Jarak bisa juga diisi manual.</small>`;
+const blokPeta=(a,b)=>`<div class="bar"><input id="cari-lokasi" type="search" placeholder="Cari tempat, jalan, atau kota" aria-label="Cari lokasi" autocomplete="off"><button type="button" data-cari="1">Cari</button></div><div id="hasil-cari"></div><div class="bar"><button type="button" data-gmap="1">Cari di Google Maps</button><input id="link-gmap" type="text" placeholder="Tempel link Google Maps di sini" aria-label="Tempel link Google Maps" autocomplete="off"><button type="button" data-tempel="1">Tempel</button></div><div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button></div><div class="peta" id="peta"></div><small id="info" role="status">Cari tempat di atas, atau pilih tombol pin lalu ketuk peta. Jarak bisa juga diisi manual.</small>`;
 function lokasiSaya(){if(!navigator.geolocation)return toast('Perangkat tidak mendukung lokasi. Geser peta manual saja.');
  $('#info').textContent='Mencari lokasimu...';
  navigator.geolocation.getCurrentPosition(pos=>{if(map)map.setView([pos.coords.latitude,pos.coords.longitude],14);
@@ -127,9 +129,30 @@ function pasangPeta(){const el=$('#peta');titik=[];pin=[];aktifPin=0;minta++;if(
  labelPin=el.previousElementSibling.dataset.label.split(',');
  map=L.map(el).setView(CFG.PUSAT,CFG.ZOOM);
  L.tileLayer(CFG.TILE,{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
- map.on('click',e=>{const n=aktifPin;titik[n]=e.latlng;
-  if(pin[n])pin[n].setLatLng(e.latlng);else pin[n]=L.circleMarker(e.latlng,{radius:10,color:n?'#FF8A3D':'#0FA37F',fillOpacity:.8}).addTo(map).bindTooltip(labelPin[n],{permanent:true});
-  if(!titik[1-n])pilihPin(1-n);else hitungJarak()})}
+ map.on('click',e=>pasangPin(aktifPin,e.latlng))}
+function pasangPin(n,latlng){titik[n]=latlng;
+ if(pin[n])pin[n].setLatLng(latlng);else pin[n]=L.circleMarker(latlng,{radius:10,color:n?'#FF8A3D':'#0FA37F',fillOpacity:.8}).addTo(map).bindTooltip(labelPin[n],{permanent:true});
+ if(!titik[1-n])pilihPin(1-n);else hitungJarak()}
+function bukaGmap(){const q=$('#cari-lokasi').value.trim(),c=map?map.getCenter():null;
+ const url=q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)
+  :'https://www.google.com/maps/@'+(c?c.lat+','+c.lng:'-2.5,118')+',14z';
+ window.open(url,'_blank');toast('Cari tempatnya di Google Maps, tekan Bagikan, salin link, lalu kembali dan tempel di kolom link.')}
+function koordinatDariLink(teks){const pola=[/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,/@(-?\d+\.\d+),(-?\d+\.\d+)/,/[?&](?:q|query|ll|center)=(-?\d+\.\d+),(-?\d+\.\d+)/,/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/];
+ for(const r of pola){const m=teks.trim().match(r);if(m)return L.latLng(+m[1],+m[2])}return null}
+function pakaiLinkGmap(teks){const ll=koordinatDariLink(teks||'');
+ if(!ll){toast(/goo\.gl/.test(teks)?'Link pendek tidak terbaca. Buka link itu di browser, lalu salin alamat lengkapnya dari kolom alamat.':'Link tidak dikenali. Salin link tempat dari Google Maps lalu tempel lagi.');return false}
+ map.setView(ll,16);pasangPin(aktifPin,ll);toast('Pin terpasang dari link Google Maps.');return true}
+async function tempelLink(){try{const teks=await navigator.clipboard.readText();
+  if(pakaiLinkGmap(teks))$('#link-gmap').value=''}
+ catch{toast('Browser tidak mengizinkan baca clipboard. Tekan lama kolom link, lalu pilih Tempel.')}}
+async function cariLokasi(){const q=$('#cari-lokasi').value.trim(),box=$('#hasil-cari');
+ if(q.length<3)return toast('Ketik minimal 3 huruf untuk mencari lokasi.');
+ box.innerHTML='<small>Mencari...</small>';
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=id&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(8000)});
+  const hasil=await r.json();
+  box.innerHTML=hasil.length?hasil.map(h=>`<button type="button" data-hasil="1" data-lat="${h.lat}" data-lng="${h.lon}">${esc(h.display_name)}</button>`).join('')
+   :'<small>Tidak ketemu. Coba tambah nama kota, contoh: "Alfamart, Bandung".</small>'}
+ catch{box.innerHTML='<small>Pencarian gagal, koneksi bermasalah. Pasang pin manual di peta saja.</small>'}}
 async function hitungJarak(){const no=++minta,[a,b]=titik;$('#info').textContent='Menghitung jarak...';let km,ket='lewat jalan';
  try{const r=await fetch(`${CFG.RUTE}${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`,{signal:AbortSignal.timeout(8000)});km=(await r.json()).routes[0].distance/1000}
  catch{km=a.distanceTo(b)*1.3/1000;ket='perkiraan garis lurus, rute tidak tersedia'}
@@ -198,6 +221,10 @@ function kompres(file){return new Promise((ok,no)=>{const i=new Image,u=URL.crea
 
 // ===== EVENT =====
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.gmap)return bukaGmap();
+ if(d.tempel)return tempelLink();
+ if(d.cari)return cariLokasi();
+ if(d.hasil){const ll=L.latLng(+b.dataset.lat,+b.dataset.lng);map.setView(ll,16);$('#hasil-cari').innerHTML='';return pasangPin(aktifPin,ll)}
  if(d.lokasi)return lokasiSaya();
  if(d.pin)return pilihPin(+d.pin);
  if(b.id=='tema'){const t=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=t;return simpan('jk_tema',t)}
@@ -214,6 +241,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.a=='setuju')beliStruk(o,o.tunggu);
  if(d.a=='batal'){o.batal=true;o.tunggu=0}
  simpan('jk_orders',orders);render()});
+document.addEventListener('paste',e=>{if(e.target.id=='link-gmap'){const teks=(e.clipboardData||window.clipboardData).getData('text');
+ if(pakaiLinkGmap(teks)){e.preventDefault();e.target.value=''}}});
+document.addEventListener('keydown',e=>{if(e.target.id=='link-gmap'&&e.key=='Enter'){e.preventDefault();if(pakaiLinkGmap(e.target.value))e.target.value=''}
+ if(e.target.id=='cari-lokasi'&&e.key=='Enter'){e.preventDefault();cariLokasi()}});
 document.addEventListener('input',e=>{
  if(e.target.id=='zona'&&e.target.value)$('#fa').km.value=e.target.value;
  if(e.target.closest('#fj,#fa'))estimasi();if(e.target.closest('#fc'))ringkas()});
