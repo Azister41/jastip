@@ -52,7 +52,8 @@ main{padding:.4rem 1rem 1rem;display:grid;gap:1rem}
 #hasil-cari{display:grid;gap:.3rem}
 #hasil-cari button{text-align:left;font-size:.82rem;border-radius:14px}
 .chips{display:flex;gap:.4rem;flex-wrap:wrap}
-.chips button{border-radius:999px;min-height:40px}
+.chips button,.chips a{border-radius:999px;min-height:40px}
+.chips a{display:inline-flex;align-items:center;padding:0 1rem;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:.9rem}
 form{display:grid;gap:.7rem}
 label{display:grid;gap:.25rem;font-weight:500}
 input,select,textarea{width:100%}
@@ -144,7 +145,7 @@ const field=(n,l,type='text',extra='required')=>`<label>${l}<input name="${n}" t
 
 // ===== PETA =====
 let map,titik=[],pin=[],aktifPin=0,minta=0,labelPin=[],posisiSaya=null;
-const blokPeta=(a,b)=>`<div class="bar"><input id="cari-lokasi" type="search" placeholder="Cari tempat, jalan, atau kota" aria-label="Cari lokasi" autocomplete="off"><button type="button" data-cari="1">Cari</button></div><div id="hasil-cari"></div><div class="bar"><button type="button" data-gmap="1">Cari di Google Maps</button><input id="link-gmap" type="text" placeholder="Tempel link Google Maps di sini" aria-label="Tempel link Google Maps" autocomplete="off"><button type="button" data-tempel="1">Tempel</button></div><div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button></div><div class="peta" id="peta"></div><small id="info" role="status">Cari tempat di atas, atau pilih tombol pin lalu ketuk peta. Jarak bisa juga diisi manual.</small>`;
+const blokPeta=(a,b)=>`<div class="bar"><input id="cari-lokasi" type="search" placeholder="Cari tempat, jalan, atau kota" aria-label="Cari lokasi" autocomplete="off"><button type="button" data-cari="1">Cari</button></div><div id="hasil-cari"></div><div class="bar"><button type="button" data-gmap="1">Cari di Google Maps</button><input id="link-gmap" type="text" placeholder="Tempel link Google Maps di sini" aria-label="Tempel link Google Maps" autocomplete="off"><button type="button" data-tempel="1">Tempel</button></div><div class="chips" data-label="${a},${b}"><button type="button" data-pin="0" aria-pressed="true">${a}</button><button type="button" data-pin="1" aria-pressed="false">${b}</button><button type="button" data-lokasi="1">Lokasi saya</button></div><div class="peta" id="peta"></div><small id="info" role="status">Dua pin wajib terpasang untuk bisa pesan. Cari tempat di atas, tempel link Google Maps, atau pilih tombol pin lalu ketuk peta.</small>`;
 function lokasiSaya(){if(!navigator.geolocation)return toast('Perangkat tidak mendukung lokasi. Geser peta manual saja.');
  $('#info').textContent='Mencari lokasimu...';
  navigator.geolocation.getCurrentPosition(pos=>{posisiSaya={lat:pos.coords.latitude,lng:pos.coords.longitude};if(map)map.setView([posisiSaya.lat,posisiSaya.lng],14);
@@ -160,7 +161,9 @@ function pasangPeta(){const el=$('#peta');titik=[];pin=[];aktifPin=0;minta++;if(
  map.on('click',e=>pasangPin(aktifPin,e.latlng))}
 function pasangPin(n,latlng){titik[n]=latlng;
  if(pin[n])pin[n].setLatLng(latlng);else pin[n]=L.circleMarker(latlng,{radius:10,color:n?'#FF8A3D':'#0FA37F',fillOpacity:.8}).addTo(map).bindTooltip(labelPin[n],{permanent:true});
- if(!titik[1-n])pilihPin(1-n);else hitungJarak()}
+ if(!titik[1-n])pilihPin(1-n);else{const i=$('#app input[name=km]');
+  if(i){i.value=Math.max(.1,titik[0].distanceTo(titik[1])*1.3/1000).toFixed(1);i.readOnly=true;estimasi()}
+  hitungJarak()}}
 function bukaGmap(){const q=$('#cari-lokasi').value.trim(),c=map?map.getCenter():null;
  const dekat=posisiSaya?` near ${posisiSaya.lat},${posisiSaya.lng}`:'';
  const url=q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q+dekat)
@@ -209,8 +212,18 @@ async function cariNominatim(q){const pos=await ambilPosisi();
  return hasil}
 function pasangDariKoordinat(ll){map.setView(ll,16);pasangPin(aktifPin,ll);
  toast('Pin terpasang dari link Google Maps.');const el=$('#link-gmap');if(el)el.value=''}
+async function cariTempat(nama){const pendek=nama.split(',')[0].trim();
+ const kueri=[...new Set([nama,pendek,pendek.split(/\s+/).slice(0,4).join(' ')])].filter(q=>q.length>=3);
+ for(const q of kueri){try{const h=await cariNominatim(q);if(h.length)return h}catch{}}
+ const pos=await ambilPosisi();
+ for(const q of kueri){try{const url='https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(q)+(pos?`&lat=${pos.lat}&lon=${pos.lng}`:'');
+   const r=await fetch(url,{signal:AbortSignal.timeout(8000)}),d=await r.json();
+   const h=(d.features||[]).map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],
+    display_name:[f.properties.name,f.properties.street,f.properties.city,f.properties.state].filter(Boolean).join(', ')}));
+   if(h.length)return h}catch{}}
+ return[]}
 async function pinDariNama(nama){toast(`Link terbaca sebagai "${nama}". Mencari titiknya di peta...`);
- try{const hasil=await cariNominatim(nama);
+ try{const hasil=await cariTempat(nama);
   if(hasil.length){const h=hasil[0],ll=L.latLng(+h.lat,+h.lon);map.setView(ll,16);pasangPin(aktifPin,ll);
    infoPeta(`Pin dipasang dari hasil pencarian "${nama}": ${h.display_name}. Periksa titiknya, ketuk peta untuk menggeser pin bila kurang tepat.`);
    toast('Pin terpasang dari nama tempat di link. Periksa titiknya di peta.');
@@ -264,8 +277,19 @@ async function cariLokasi(){const q=$('#cari-lokasi').value.trim(),box=$('#hasil
 async function hitungJarak(){const no=++minta,[a,b]=titik;$('#info').textContent='Menghitung jarak...';let km,ket='lewat jalan';
  try{const r=await fetch(`${CFG.RUTE}${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`,{signal:AbortSignal.timeout(8000)});km=(await r.json()).routes[0].distance/1000}
  catch{km=a.distanceTo(b)*1.3/1000;ket='perkiraan garis lurus, rute tidak tersedia'}
- if(no!=minta)return;const i=$('#app input[name=km]');i.value=Math.max(.1,km).toFixed(1);estimasi();$('#info').textContent=`Jarak ${i.value} km (${ket}).`}
-const tautanPeta=()=>titik.map((t,n)=>t?`\n${labelPin[n]}: https://www.openstreetmap.org/?mlat=${t.lat.toFixed(6)}&mlon=${t.lng.toFixed(6)}#map=17/${t.lat.toFixed(6)}/${t.lng.toFixed(6)}`:'').join('');
+ if(no!=minta)return;const i=$('#app input[name=km]');i.value=Math.max(.1,km).toFixed(1);i.readOnly=true;i.title='Jarak terkunci dari pin peta';estimasi();$('#info').textContent=`Jarak ${i.value} km (${ket}), terkunci dari pin. Geser pin untuk mengubahnya.`}
+const pinOrder=()=>({pinAmbil:titik[0]?{lat:+titik[0].lat.toFixed(6),lng:+titik[0].lng.toFixed(6)}:null,
+ pinAntar:titik[1]?{lat:+titik[1].lat.toFixed(6),lng:+titik[1].lng.toFixed(6)}:null});
+const gmapLink=p=>`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+function pinDariOrder(o){let a=o.pinAmbil||null,b=o.pinAntar||null;
+ if(!a||!b){const lama=[...String(o.isi||'').matchAll(/mlat=(-?\d+\.\d+)&mlon=(-?\d+\.\d+)/g)]
+   .map(m=>({lat:+m[1],lng:+m[2]}));a=a||lama[0]||null;b=b||lama[1]||null}
+ return[a,b]}
+function tombolMaps(o){const[a,b]=pinDariOrder(o);if(!a&&!b)return'';
+ const antar=o.jenis=='Antar Pulang',la=antar?'Maps jemput':'Maps pengambilan',lb=antar?'Maps tujuan':'Maps pengantaran';
+ return`<div class="chips">${a?`<a href="${gmapLink(a)}" target="_blank" rel="noopener">${la}</a>`:''}${b?`<a href="${gmapLink(b)}" target="_blank" rel="noopener">${lb}</a>`:''}${a&&b?`<a href="https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lng}&destination=${b.lat},${b.lng}&travelmode=driving" target="_blank" rel="noopener">Rute di Google Maps</a>`:''}</div>`}
+const tautanPeta=o=>{const[a,b]=pinDariOrder(o||pinOrder()),antar=o?.jenis=='Antar Pulang';
+ return`${a?`\n${antar?'Jemput':'Pengambilan'}: ${gmapLink(a)}`:''}${b?`\n${antar?'Tujuan':'Pengantaran'}: ${gmapLink(b)}`:''}`}
 
 // ===== RENDER =====
 // Satu form untuk Jastip, Makanan, dan Barang: [judul, label nama, label toko]
@@ -297,14 +321,18 @@ Barang:()=>formTitip('Barang'),
 Pesanan:()=>{const u=window.akun;if(!u)return`<div class="box" style="display:grid;gap:.7rem"><p>Masuk untuk melihat pesanan.</p>${formMasuk()}</div>`;
 return`<div class="box">${esc(u.email)} (${window.peran||'pemesan'})<br><small>UID: ${u.uid}</small><br><button data-a="keluar">Keluar</button></div>`+(orders.length?orders.map(kartuOrder).join(''):'<div class="box">Belum ada pesanan.</div>')}};
 
-const status=o=>o.batal?'Dibatalkan':o.tunggu?'Menunggu Konfirmasi':['Menunggu','Menunggu','Dibeli','Diantar','Selesai'][o.s];
+const status=o=>o.batal?'Dibatalkan':o.koreksi?'Menunggu Persetujuan Jarak':o.tunggu?'Menunggu Konfirmasi':['Menunggu','Menunggu','Dibeli','Diantar','Selesai'][o.s];
+const ongkirDariKm=(o,km)=>hitungBiaya({barang:0,km,peserta:o.peserta||1,kendaraan:o.kendaraan||'motor',kenaFee:false}).ongkir;
 function selisih(o){const d=o.akhir?o.akhir.total-o.est.total:0;return!o.akhir?'':d<0?`Kelebihan bayar ${rp(-d)} (dikembalikan)`:d>0?`Kurang bayar ${rp(d)} (ditagih)`:'Sesuai estimasi'}
-function kartuOrder(o){const uid=window.akun.uid,staf=!!window.peran,bisa=window.peran=='admin'||staf&&o.kurirUid==uid,perluStruk=o.s==1&&o.jenis!='Antar Pulang',aktif=bisa&&!o.batal&&!o.tunggu&&o.s<4;
-return`<article class="box" data-id="${o.id}"><div class="row"><b>${o.jenis}</b><b style="color:var(--p)">${status(o)}</b></div><p style="white-space:pre-line">${esc(o.isi)}</p>
+function kartuOrder(o){const uid=window.akun.uid,staf=!!window.peran,bisa=window.peran=='admin'||staf&&o.kurirUid==uid,perluStruk=o.s==1&&o.jenis!='Antar Pulang',aktif=bisa&&!o.batal&&!o.tunggu&&!o.koreksi&&o.s<4;
+return`<article class="box" data-id="${o.id}"><div class="row"><b>${o.jenis}</b><b style="color:var(--p)">${status(o)}</b></div><p style="white-space:pre-line">${esc(o.isi)}</p>${o.km?`<small>Jarak ${o.km} km${o.kmDikoreksi?' (sudah dikoreksi kurir)':''}</small>`:''}${tombolMaps(o)}
 <ol class="tl">${['Dipesan','Dikonfirmasi','Dibeli','Diantar','Selesai'].map((t,i)=>`<li class="${i<=o.s?'on':''}">${t}</li>`).join('')}</ol>
 <small>Estimasi</small>${rincian(o.est)}${o.akhir?`<small>Tagihan akhir</small>${rincian(o.akhir)}<p class="err">${selisih(o)}</p>`:''}${o.foto?`<img src="${esc(o.foto)}" alt="Foto struk">`:''}
 <div class="chips">${staf&&!o.kurirUid?'<button class="pri" data-a="ambil">Ambil pesanan</button>':''}${bisa||o.uid==uid?'<button class="pri" data-a="chat">Chat</button>':''}</div>
 ${o.tunggu?`<p class="err">Harga ${rp(o.tunggu)} melebihi batas. Konfirmasi ke pelanggan sebelum membeli.</p>${bisa?`<div class="chips"><button data-a="wa">Chat pelanggan</button><button class="pri" data-a="setuju">Setujui</button><button data-a="batal">Batalkan</button></div>`:''}`:''}
+${o.koreksi?`<p class="err">Kurir mengoreksi jarak: ${o.km||'?'} km menjadi ${o.koreksi.km} km${o.koreksi.alasan?` (${esc(o.koreksi.alasan)})`:''}. Ongkir ${rp(o.est.ongkir)} menjadi ${rp(o.koreksi.ongkir)}, total estimasi menjadi ${rp(o.est.total-o.est.ongkir+o.koreksi.ongkir)}.</p>${o.uid==uid?`<div class="chips"><button class="pri" data-a="setuju-koreksi">Setujui koreksi jarak</button><button data-a="tolak-koreksi">Tolak</button></div>`:bisa?`<div class="chips"><button data-a="wa-koreksi">Chat pelanggan</button><button data-a="batal-koreksi">Batalkan koreksi</button></div>`:''}`:''}
+${o.koreksiDitolak&&bisa?'<p class="err">Koreksi jarak ditolak pemesan. Lanjut dengan jarak awal atau batalkan pesanan.</p>':''}
+${aktif&&o.s<3?`<form class="koreksi" novalidate><label>Jarak sebenarnya (km)<input name="kmbaru" type="number" min="0.1" step="0.1" value="${o.km||''}" required></label><label>Alasan koreksi<input name="alasan" type="text" placeholder="Contoh: pin antar tidak sesuai alamat"></label><button>Koreksi jarak, minta persetujuan pemesan</button></form>`:''}
 ${aktif&&perluStruk?`<form class="struk" novalidate><label>Foto struk<input type="file" accept="image/*" name="foto"></label>${field('asli','Total harga asli di struk (Rp)','number','min="1" required')}<button class="pri">Simpan struk</button></form>`:''}
 <div class="chips">${aktif&&!perluStruk?`<button data-a="maju">Ubah ke ${['Dikonfirmasi','','Diantar','Selesai'][o.s]}</button>`:''}<button data-a="bagi">Bagikan rincian ke WhatsApp</button>${bisa?'<button data-a="hapus">Hapus</button>':''}</div></article>`}
 
@@ -333,7 +361,7 @@ function cek(f){const bad=[...f.elements].find(e=>e.willValidate&&(!e.checkValid
 const nomor=s=>s.replace(/\D/g,'').replace(/^0/,'62');
 const kirim=(no,t)=>window.open(`https://wa.me/${no}?text=${encodeURIComponent(t)}`,'_blank','noopener');
 const teks=b=>`Harga barang: ${rp(b.barang)}\nFee jastip: ${rp(b.fee)}\nOngkir: ${rp(b.ongkir)}\nTotal: ${rp(b.total)}`;
-const pesan=o=>`*Pesanan JastipKu (${o.jenis})*\n${o.isi}\nNama: ${o.pembeli}\nWA: ${o.wa}\nAlamat: ${o.alamat}\nBayar: ${o.bayar}\nCatatan: ${o.cat||'-'}\n\nEstimasi:\n${teks(o.est)}${o.akhir?`\n\nTagihan akhir:\n${teks(o.akhir)}\n${selisih(o)}`:''}`;
+const pesan=o=>`*Pesanan JastipKu (${o.jenis})*\n${o.isi}${tautanPeta(o)}\nNama: ${o.pembeli}\nWA: ${o.wa}\nAlamat: ${o.alamat}\nBayar: ${o.bayar}\nCatatan: ${o.cat||'-'}\n\nEstimasi:\n${teks(o.est)}${o.akhir?`\n\nTagihan akhir:\n${teks(o.akhir)}\n${selisih(o)}`:''}`;
 function beliStruk(o,harga){o.akhir={...o.est,barang:harga};o.akhir.fee=hitungBiaya({barang:harga}).fee;o.akhir.total=harga+o.akhir.fee+o.est.ongkir;o.s=2;o.tunggu=0}
 function kompres(file){return new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(file);i.onload=()=>{const r=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};i.onerror=no;i.src=u})}
 
@@ -357,6 +385,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.a=='ambil')o.kurirUid=window.akun.uid;
  if(d.a=='maju')o.s++;
  if(d.a=='setuju')beliStruk(o,o.tunggu);
+ if(d.a=='wa-koreksi')return kirim(nomor(o.wa),`Halo ${o.pembeli}, jarak pesanan JastipKu Anda kami koreksi dari ${o.km||'?'} km menjadi ${o.koreksi.km} km${o.koreksi.alasan?` (${o.koreksi.alasan})`:''}. Ongkir menjadi ${rp(o.koreksi.ongkir)}. Mohon setujui koreksinya di aplikasi agar pesanan bisa dilanjutkan.`);
+ if(d.a=='setuju-koreksi'&&o.koreksi){const selisihOngkir=o.koreksi.ongkir-o.est.ongkir;o.km=o.koreksi.km;o.est.ongkir=o.koreksi.ongkir;o.est.total+=selisihOngkir;
+  if(o.akhir){o.akhir.ongkir=o.koreksi.ongkir;o.akhir.total+=selisihOngkir}
+  o.kmDikoreksi=true;delete o.koreksi;delete o.koreksiDitolak;toast('Koreksi jarak disetujui. Ongkir diperbarui.')}
+ if(d.a=='tolak-koreksi'){delete o.koreksi;o.koreksiDitolak=true;toast('Koreksi jarak ditolak.')}
+ if(d.a=='batal-koreksi')delete o.koreksi;
  if(d.a=='batal'){o.batal=true;o.tunggu=0}
  simpan('jk_orders',orders);render()});
 document.addEventListener('paste',e=>{if(e.target.id=='link-gmap'){const teks=(e.clipboardData||window.clipboardData).getData('text');
@@ -367,14 +401,24 @@ let tundaLink;
 document.addEventListener('input',e=>{
  if(e.target.id=='link-gmap'){clearTimeout(tundaLink);const v=e.target.value;
   if(v.trim().length>10)tundaLink=setTimeout(()=>{if(pakaiLinkGmap(v))e.target.value=''},500)}
- if(e.target.id=='zona'&&e.target.value)$('#fa').km.value=e.target.value;
+ if(e.target.id=='zona'&&e.target.value&&!$('#fa').km.readOnly)$('#fa').km.value=e.target.value;
  if(e.target.closest('#fj,#fa'))estimasi();if(e.target.closest('#fc'))ringkas()});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.id=='fchat')return window.kirimChat(f);if(!cek(f))return;const v=dataForm(f);
- if(f.id=='fj')return checkout({jenis:f.dataset.jenis,alamat:v.alamat,batas:v.batas*v.jumlah,est:dariForm(f),isi:`${v.nama} x${v.jumlah}\nToko: ${v.toko}\nBatas per barang: ${rp(v.batas)}\n${v.gabung?'Gabung order: '+v.peserta+' peserta\n':''}Catatan titipan: ${v.note||'-'}${tautanPeta()}`});
- if(f.id=='fa')return checkout({jenis:'Antar Pulang',est:dariForm(f),isi:`${v.jemput} ke ${v.tujuan}\nJam ${v.jam}, ${v.orang} penumpang, ${v.kendaraan}, ${v.km} km\nCatatan: ${v.note||'-'}${tautanPeta()}`});
+ if((f.id=='fj'||f.id=='fa')&&(!titik[0]||!titik[1])){const kurang=!titik[0]?labelPin[0]:labelPin[1];
+  infoPeta(`Belum bisa pesan: ${kurang} belum terpasang. Cari tempatnya, tempel link Google Maps, atau ketuk peta untuk memasang pin.`);
+  toast(`${kurang} wajib dipasang dulu sebelum pesan.`);
+  $('#peta')?.scrollIntoView({behavior:'smooth',block:'center'});return}
+ if(f.id=='fj')return checkout({...pinOrder(),km:+v.km,peserta:v.gabung?+v.peserta:1,kendaraan:'motor',jenis:f.dataset.jenis,alamat:v.alamat,batas:v.batas*v.jumlah,est:dariForm(f),isi:`${v.nama} x${v.jumlah}\nToko: ${v.toko}\nBatas per barang: ${rp(v.batas)}\n${v.gabung?'Gabung order: '+v.peserta+' peserta\n':''}Catatan titipan: ${v.note||'-'}`});
+ if(f.id=='fa')return checkout({...pinOrder(),km:+v.km,peserta:1,kendaraan:v.kendaraan,jenis:'Antar Pulang',est:dariForm(f),isi:`${v.jemput} ke ${v.tujuan}\nJam ${v.jam}, ${v.orang} penumpang, ${v.kendaraan}, ${v.km} km\nCatatan: ${v.note||'-'}`});
  if(f.id=='fc'){const o={...draft,...v,id:Date.now()*1000+Math.floor(Math.random()*1000),s:0,uid:window.akun.uid,kurirUid:''};orders.unshift(o);if(!simpan('jk_orders',orders)){orders.shift();return}
   simpan('jk_user',{pembeli:v.pembeli,wa:v.wa});
   kirim(CFG.NOMOR_ADMIN,pesan(o));$('#dlg').close();hal='Pesanan';render();return toast('Pesanan disimpan')}
+ // form koreksi jarak oleh kurir
+ if(f.classList.contains('koreksi')){const o=orders.find(o=>o.id==f.closest('[data-id]').dataset.id),km=+v.kmbaru;
+  if(!km||km<=0)return toast('Isi jarak sebenarnya dulu.');
+  if(o.km&&Math.abs(km-o.km)<.05)return toast('Jaraknya sama dengan jarak awal, tidak perlu dikoreksi.');
+  o.koreksi={km,ongkir:ongkirDariKm(o,km),alasan:(v.alasan||'').trim()};delete o.koreksiDitolak;
+  simpan('jk_orders',orders);render();return toast('Koreksi jarak terkirim. Menunggu persetujuan pemesan.')}
  // form struk
  const o=orders.find(o=>o.id==f.closest('[data-id]').dataset.id),lama=JSON.stringify(o),file=f.foto.files[0],harga=+v.asli;
  if(!file)return toast('Pilih foto struk dulu.');
@@ -413,7 +457,7 @@ window.hapusAwan=async id=>{try{const c=await F.getDocs(F.collection(ref(id),'ch
  await F.deleteDoc(ref(id));toast('Pesanan dan chat terhapus')}catch(e){gagal(e)}};
 
 window.bukaChat=o=>{stopChat?.();chatId=o.id;
- buka(`<h2>Chat pesanan</h2><small>${esc(o.jenis)}, ${esc(o.pembeli)}</small><div id="isi" aria-live="polite" style="height:50vh;overflow:auto;display:flex;flex-direction:column;gap:.4rem"></div><form id="fchat" class="bar"><input name="teks" maxlength="500" aria-label="Pesan" placeholder="Tulis pesan" required><button class="pri">Kirim</button></form>`);
+ buka(`<h2>Chat pesanan</h2><small>${esc(o.jenis)}, ${esc(o.pembeli)}</small>${tombolMaps(o)}<div id="isi" aria-live="polite" style="height:50vh;overflow:auto;display:flex;flex-direction:column;gap:.4rem"></div><form id="fchat" class="bar"><input name="teks" maxlength="500" aria-label="Pesan" placeholder="Tulis pesan" required><button class="pri">Kirim</button></form>`);
  stopChat=F.onSnapshot(F.query(F.collection(ref(o.id),'chats'),F.orderBy('t','desc'),F.limit(100)),snap=>{const el=$('#isi');if(!el)return;
   el.innerHTML=snap.docs.slice().reverse().map(d=>{const m=d.data(),saya=m.uid==auth.currentUser.uid;return`<div style="align-self:flex-${saya?'end':'start'};max-width:80%;padding:.4rem .7rem;border-radius:12px;background:${saya?'#0fa37f33':'var(--bg)'}"><small>${esc(m.nama)}</small><br>${esc(m.teks)}</div>`}).join('');el.scrollTop=el.scrollHeight},gagal)};
 window.kirimChat=f=>{const teks=f.teks.value.trim();if(!teks)return;f.reset();F.addDoc(F.collection(ref(chatId),'chats'),{teks,uid:auth.currentUser.uid,nama:auth.currentUser.displayName||'Pengguna',t:F.serverTimestamp()}).catch(gagal)};
