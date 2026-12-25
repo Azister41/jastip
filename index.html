@@ -160,7 +160,7 @@ function pinDiGps(){ambilPosisi().then(pos=>{if(!pos)return toast('GPS tidak dii
  const ll=L.latLng(pos.lat,pos.lng);map.setView(ll,16);pasangPin(aktifPin,ll);toast(labelPin[aktifPin]+' terpasang di lokasi GPS kamu.')})}
 function pasangPeta(){const el=$('#peta');titik=[];pin=[];aktifPin=0;minta++;if(!el)return;
  if(!window.L){el.textContent='Peta gagal dimuat. Isi jarak secara manual.';return}
- labelPin=el.previousElementSibling.dataset.label.split(',');
+ labelPin=$('#app [data-label]').dataset.label.split(',');
  map=L.map(el).setView(CFG.PUSAT,CFG.ZOOM);
  L.tileLayer(CFG.TILE,{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
  map.on('click',e=>pasangPin(aktifPin,e.latlng));statusPin();
