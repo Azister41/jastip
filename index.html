@@ -96,7 +96,8 @@ nav button{font-size:.8rem}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // ===== KONFIGURASI: ubah di sini =====
-const CFG={PUSAT:[-2.5489,118.0149],ZOOM:5, // tengah Indonesia; peta bisa melompat ke lokasi pengguna
+const CFG={RESOLVER:'', // URL Cloudflare Worker pembuka link pendek (lihat worker.js)
+ PUSAT:[-2.5489,118.0149],ZOOM:5, // tengah Indonesia; peta bisa melompat ke lokasi pengguna
  TILE:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',RUTE:'https://router.project-osrm.org/route/v1/driving/',
  NOMOR_ADMIN:'6281234567890',EMAIL_ADMIN:['azister41@gmail.com'],FEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
  TARIF:{motor:{dasar:5000,km:2500},mobil:{dasar:12000,km:4500}}};
@@ -180,7 +181,7 @@ function bukaGmap(){const q=$('#cari-lokasi').value.trim(),c=map?map.getCenter()
 let konteksLink='',prosesLink='';
 const infoPeta=t=>{const i=$('#info');if(i)i.textContent=t};
 const latLngValid=(lat,lng)=>isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&!(lat===0&&lng===0)?L.latLng(lat,lng):null;
-function koordinatDariLink(teks){teks=String(teks||'');let m;
+function koordinatDariLink(teks){teks=String(teks||'').replace(/%2C/gi,',').replace(/%20/g,' ').replace(/(\d),[+\s]+(?=[-+]?\d)/g,'$1,');let m;
  const dari=(lat,lng)=>latLngValid(parseFloat(lat),parseFloat(lng));
  // Koordinat tempat persis di parameter data Google Maps
  if(m=teks.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/))return dari(m[1],m[2]);
@@ -282,6 +283,10 @@ function pakaiLinkGmap(teksAsli){const teks=String(teksAsli||'').trim();if(!teks
   try{window.JastipKuAndroid.resolveLink(url)}catch{prosesLink='';
    if(nama){pinDariNama(nama);return true}
    return gagalLink('Aplikasi gagal membuka link pendek itu. Tempel teks Bagikan lengkap yang ada nama tempatnya, atau ketik nama tempat + kota di kolom pencarian.')}
+  return true}
+ if(url&&/goo\.gl/.test(url)&&CFG.RESOLVER){
+  konteksLink=nama;prosesLink=teks;toast('Mengurai link Google Maps...');
+  fetch(`${CFG.RESOLVER}?url=${encodeURIComponent(url)}`,{signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(d=>window.__linkTerurai(d.url||'')).catch(()=>window.__linkTerurai(''));
   return true}
  if(nama){prosesLink=teks;pinDariNama(nama).finally(()=>{if(prosesLink===teks)prosesLink=''});return true}
  if(url&&/goo\.gl/.test(url))return gagalLink('Link pendek Google Maps tidak bisa dibaca browser. Tempel teks Bagikan lengkap yang ada nama tempatnya, atau ketik nama tempat + kota di kolom pencarian di atas.');
