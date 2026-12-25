@@ -168,9 +168,16 @@ function bukaGmap(){const q=$('#cari-lokasi').value.trim(),c=map?map.getCenter()
  window.open(url,'_blank');toast('Cari tempatnya di Google Maps, tekan Bagikan, salin link, lalu kembali dan tempel di kolom link.')}
 function koordinatDariLink(teks){const pola=[/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,/@(-?\d+\.\d+),(-?\d+\.\d+)/,/[?&](?:q|query|ll|center)=(-?\d+\.\d+),(-?\d+\.\d+)/,/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/];
  for(const r of pola){const m=teks.trim().match(r);if(m)return L.latLng(+m[1],+m[2])}return null}
-function pakaiLinkGmap(teks){const ll=koordinatDariLink(teks||'');
- if(!ll){toast(/goo\.gl/.test(teks)?'Link pendek tidak terbaca. Buka link itu di browser, lalu salin alamat lengkapnya dari kolom alamat.':'Link tidak dikenali. Salin link tempat dari Google Maps lalu tempel lagi.');return false}
+function pakaiLinkGmap(teks){teks=(String(teks||'').match(/https?:\/\/\S+/)||[teks])[0];
+ const ll=koordinatDariLink(teks||'');
+ if(!ll){
+  if(/goo\.gl/.test(teks)&&window.JastipKuAndroid?.resolveLink){
+   toast('Mengurai link Google Maps...');window.JastipKuAndroid.resolveLink(teks);return true}
+  toast(/goo\.gl/.test(teks)?'Link pendek hanya bisa diurai otomatis di aplikasi JastipKu. Di browser, buka link itu lalu salin alamat lengkapnya.':'Link tidak dikenali. Salin link tempat dari Google Maps lalu tempel lagi.');return false}
  map.setView(ll,16);pasangPin(aktifPin,ll);toast('Pin terpasang dari link Google Maps.');return true}
+window.__linkTerurai=url=>{const el=$('#link-gmap');
+ if(url&&koordinatDariLink(url)){pakaiLinkGmap(url);if(el)el.value=''}
+ else toast('Link gagal diurai. Coba salin ulang link tempatnya dari Google Maps.')}
 async function tempelLink(){try{const teks=await navigator.clipboard.readText();
   if(pakaiLinkGmap(teks))$('#link-gmap').value=''}
  catch{toast('Browser tidak mengizinkan baca clipboard. Tekan lama kolom link, lalu pilih Tempel.')}}
@@ -294,7 +301,10 @@ document.addEventListener('paste',e=>{if(e.target.id=='link-gmap'){const teks=(e
  if(pakaiLinkGmap(teks)){e.preventDefault();e.target.value=''}}});
 document.addEventListener('keydown',e=>{if(e.target.id=='link-gmap'&&e.key=='Enter'){e.preventDefault();if(pakaiLinkGmap(e.target.value))e.target.value=''}
  if(e.target.id=='cari-lokasi'&&e.key=='Enter'){e.preventDefault();cariLokasi()}});
+let tundaLink;
 document.addEventListener('input',e=>{
+ if(e.target.id=='link-gmap'){clearTimeout(tundaLink);const v=e.target.value;
+  if(v.trim().length>10)tundaLink=setTimeout(()=>{if(pakaiLinkGmap(v))e.target.value=''},500)}
  if(e.target.id=='zona'&&e.target.value)$('#fa').km.value=e.target.value;
  if(e.target.closest('#fj,#fa'))estimasi();if(e.target.closest('#fc'))ringkas()});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.id=='fchat')return window.kirimChat(f);if(!cek(f))return;const v=dataForm(f);
