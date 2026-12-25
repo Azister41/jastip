@@ -194,11 +194,14 @@ const formTitip=j=>{const[judul,nama,toko]=TITIP[j];return`<form id="fj" data-je
 <label class="qty">Gabung order, ongkir dibagi<input type="checkbox" name="gabung"></label>${field('peserta','Jumlah peserta (1-5)','number','min="1" max="5" value="2"')+field('alamat','Alamat antar')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div>${catatanFee}<p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`};
 
 const diApk=/JastipKuApp/.test(navigator.userAgent);
-const formMasuk=()=>`${diApk?'':'<button class="pri" data-a="masuk">Masuk dengan Google</button><p><small>atau pakai email</small></p>'}
+// APK 1.1+ punya bridge login Google native; APK lama tidak, jadi tombolnya
+// hanya ditampilkan bila bridge benar-benar tersedia.
+const adaBridgeGoogle=!!(window.JastipKuAndroid&&typeof window.JastipKuAndroid.googleSignIn==='function');
+const formMasuk=()=>`${!diApk?'<button class="pri" data-a="masuk">Masuk dengan Google</button><p><small>atau pakai email</small></p>':adaBridgeGoogle?'<button class="pri" data-a="masuk-google-native">Masuk dengan Google</button><p><small>atau pakai email</small></p>':''}
 <label>Email<input id="em" type="email" autocomplete="email" placeholder="nama@email.com"></label>
 <label>Kata sandi<input id="pw" type="password" autocomplete="current-password" placeholder="Minimal 6 karakter"></label>
 <div class="bar"><button class="pri" data-a="masuk-email">Masuk</button><button data-a="daftar-email">Daftar baru</button></div>
-${diApk?'<small>Di aplikasi, masuk memakai email karena Google tidak mengizinkan login di dalam aplikasi. Akun email ini terpisah dari akun Google.</small>':''}`;
+${diApk&&adaBridgeGoogle?'<small>Masuk dengan Google memakai akun yang sama seperti di web.</small>':diApk?'<small>Di aplikasi versi ini, masuk memakai email karena Google tidak mengizinkan login di dalam aplikasi. Akun email ini terpisah dari akun Google. Perbarui aplikasi untuk masuk dengan Google.</small>':''}`;
 const HAL={
 Beranda:()=>`<section class="box hero"><div><h2>Titip apa saja, di mana saja</h2><p>Biaya terlihat sebelum pesan.</p><small>Bisa dipakai di kota mana pun, jarak dihitung dari pin peta.</small></div><div class="maskot">${MASKOT}</div></section>
 <section class="box icons">${['Jastip','Makanan','Barang','Antar Pulang'].map(x=>`<button data-hal="${x}"><b>${IKON[x]}</b>${x}</button>`).join('')}</section>
@@ -333,8 +336,17 @@ window.bukaChat=o=>{stopChat?.();chatId=o.id;
 window.kirimChat=f=>{const teks=f.teks.value.trim();if(!teks)return;f.reset();F.addDoc(F.collection(ref(chatId),'chats'),{teks,uid:auth.currentUser.uid,nama:auth.currentUser.displayName||'Pengguna',t:F.serverTimestamp()}).catch(gagal)};
 $('#dlg').addEventListener('close',()=>stopChat?.());
 
+// Hasil login Google native dari APK: ID token ditukar jadi sesi Firebase,
+// akunnya sama persis dengan login Google di web.
+window.__googleIdToken=t=>A.signInWithCredential(auth,A.GoogleAuthProvider.credential(t))
+ .then(()=>toast('Berhasil masuk.')).catch(gagal);
+window.__googleSignInError=m=>toast(m=='kode-12501'?'Login Google dibatalkan.':
+ 'Login Google gagal. Coba lagi, atau masuk memakai email.');
+
 document.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;
  if(a=='masuk')A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(gagal);
+ if(a=='masuk-google-native'){if(window.JastipKuAndroid&&typeof window.JastipKuAndroid.googleSignIn==='function')window.JastipKuAndroid.googleSignIn();
+  else toast('Login Google belum tersedia di aplikasi versi ini.')}
  if(a=='masuk-email'||a=='daftar-email'){const em=$('#em').value.trim(),pw=$('#pw').value;
   if(!em||pw.length<6)return toast('Isi email dan kata sandi minimal 6 karakter.');
   (a=='masuk-email'?A.signInWithEmailAndPassword(auth,em,pw):A.createUserWithEmailAndPassword(auth,em,pw))
@@ -342,7 +354,8 @@ document.addEventListener('click',e=>{const a=e.target.closest('button')?.datase
     e.code=='auth/operation-not-allowed'?'Login email belum diaktifkan admin di Firebase Console (Authentication, Sign-in method, Email/Password).':
     e.code=='auth/email-already-in-use'?'Email sudah terdaftar, tekan Masuk saja.':
     e.code=='auth/invalid-credential'?'Email atau kata sandi salah.':'Gagal: '+(e.code||e.message)))}
- if(a=='keluar')A.signOut(auth).catch(gagal)});
+ if(a=='keluar'){try{window.JastipKuAndroid?.googleSignOut?.()}catch{}
+  A.signOut(auth).catch(gagal)}});
 </script>
 </body>
 </html>
