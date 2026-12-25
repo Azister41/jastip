@@ -193,9 +193,16 @@ const TITIP={Jastip:['Jasa titip','Nama barang atau keperluan','Toko atau lokasi
 const formTitip=j=>{const[judul,nama,toko]=TITIP[j];return`<form id="fj" data-jenis="${j}" class="box" novalidate><h2>${judul}</h2>${field('nama',nama)+field('toko',toko)+field('harga','Perkiraan harga satuan (Rp)','number','min="1" required')+field('batas','Batas harga maksimal satuan (Rp)','number','min="1" required')+field('jumlah','Jumlah','number','min="1" value="1" required')+blokPeta('Pin toko','Pin antar')+field('km','Jarak (km)','number','min="0" step="0.1" value="3" required')}
 <label class="qty">Gabung order, ongkir dibagi<input type="checkbox" name="gabung"></label>${field('peserta','Jumlah peserta (1-5)','number','min="1" max="5" value="2"')+field('alamat','Alamat antar')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div>${catatanFee}<p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`};
 
+const diApk=/JastipKuApp/.test(navigator.userAgent);
+const formMasuk=()=>`${diApk?'':'<button class="pri" data-a="masuk">Masuk dengan Google</button><p><small>atau pakai email</small></p>'}
+<label>Email<input id="em" type="email" autocomplete="email" placeholder="nama@email.com"></label>
+<label>Kata sandi<input id="pw" type="password" autocomplete="current-password" placeholder="Minimal 6 karakter"></label>
+<div class="bar"><button class="pri" data-a="masuk-email">Masuk</button><button data-a="daftar-email">Daftar baru</button></div>
+${diApk?'<small>Di aplikasi, masuk memakai email karena Google tidak mengizinkan login di dalam aplikasi. Akun email ini terpisah dari akun Google.</small>':''}`;
 const HAL={
 Beranda:()=>`<section class="box hero"><div><h2>Titip apa saja, di mana saja</h2><p>Biaya terlihat sebelum pesan.</p><small>Bisa dipakai di kota mana pun, jarak dihitung dari pin peta.</small></div><div class="maskot">${MASKOT}</div></section>
 <section class="box icons">${['Jastip','Makanan','Barang','Antar Pulang'].map(x=>`<button data-hal="${x}"><b>${IKON[x]}</b>${x}</button>`).join('')}</section>
+${diApk?'':`<section class="box" style="background:var(--lav);border:0;display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><h3>Pasang aplikasi JastipKu</h3><small>Untuk Android. Lebih cepat dibuka, langsung dari layar utama.</small></div><a href="JastipKu.apk" download><button class="pri" type="button">Unduh APK</button></a></section>`}
 <section class="box"><h3>Cara kerja</h3><ol><li>Pilih layanan dan isi pesanan.</li><li>Bayar sesuai estimasi.</li><li>Tagihan akhir disesuaikan dengan struk.</li></ol></section>
 <section class="box"><h3>Testimoni (contoh)</h3><p>“Rinciannya jelas, selisih langsung dikembalikan.” Rina</p><p>“Titip obat malam hari, cepat sampai.” Bayu</p></section>
 <section class="box"><h3>Tanya jawab</h3>${[['Kenapa ada fee jastip?','Untuk tenaga, waktu antre, dan risiko membelikan barang.'],['Bagaimana jika harga di toko berbeda?','Tagihan mengikuti struk. Jika melewati batas harga, kami konfirmasi dulu sebelum membeli.'],['Bisa bayar di tempat?','Bisa: COD, transfer, atau QRIS.']].map(f=>`<details><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join('')}</section>
@@ -204,7 +211,7 @@ Jastip:()=>formTitip('Jastip'),
 Makanan:()=>formTitip('Makanan'),
 Barang:()=>formTitip('Barang'),
 'Antar Pulang':()=>`<form id="fa" class="box" novalidate><h2>Antar pulang</h2>${field('jemput','Lokasi jemput')+field('tujuan','Tujuan')+field('jam','Jam jemput','time')+field('orang','Jumlah penumpang','number','min="1" max="6" value="1" required')}<label>Kendaraan<select name="kendaraan"><option value="motor">Motor</option><option value="mobil">Mobil</option></select></label><label>Perkiraan jarak<select id="zona"><option value="">Isi jarak sendiri</option><option value="3">Dekat (3 km)</option><option value="8">Sedang (8 km)</option><option value="15">Jauh (15 km)</option></select></label>${blokPeta('Pin jemput','Pin tujuan')+field('km','Jarak (km)','number','min="0.1" step="0.1" value="3" required')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div><p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`,
-Pesanan:()=>{const u=window.akun;if(!u)return'<div class="box"><p>Masuk untuk melihat pesanan.</p><button class="pri" data-a="masuk">Masuk dengan Google</button></div>';
+Pesanan:()=>{const u=window.akun;if(!u)return`<div class="box" style="display:grid;gap:.7rem"><p>Masuk untuk melihat pesanan.</p>${formMasuk()}</div>`;
 return`<div class="box">${esc(u.email)} (${window.peran||'pemesan'})<br><small>UID: ${u.uid}</small><br><button data-a="keluar">Keluar</button></div>`+(orders.length?orders.map(kartuOrder).join(''):'<div class="box">Belum ada pesanan.</div>')}};
 
 const status=o=>o.batal?'Dibatalkan':o.tunggu?'Menunggu Konfirmasi':['Menunggu','Menunggu','Dibeli','Diantar','Selesai'][o.s];
@@ -227,7 +234,7 @@ function render(){
 function buka(html){const d=$('#dlg');d.innerHTML=`<button data-a="tutup" aria-label="Tutup" style="float:right">✕</button>${html}`;if(!d.open)d.showModal()}
 
 // ===== CHECKOUT =====
-function checkout(d){draft=d;if(!window.akun)return buka('<h2>Masuk dulu</h2><p>Login diperlukan agar pesanan dan chat tersimpan di akun Anda.</p><button class="pri" data-a="masuk">Masuk dengan Google</button>');const u=muat('jk_user',{});
+function checkout(d){draft=d;if(!window.akun)return buka(`<h2>Masuk dulu</h2><p>Login diperlukan agar pesanan dan chat tersimpan di akun Anda.</p><div style="display:grid;gap:.7rem">${formMasuk()}</div>`);const u=muat('jk_user',{});
 buka(`<h2>Pembayaran</h2><form id="fc" novalidate>${field('pembeli','Nama')+field('wa','Nomor WhatsApp','tel','placeholder="08xxxxxxxxxx" required')+field('alamat',d.jenis=='Antar Pulang'?'Alamat pemesan':'Alamat antar')}<label>Metode bayar<select name="bayar"><option>COD</option><option>Transfer</option><option>QRIS</option></select></label>${field('cat','Catatan','text','')}<div id="ringkas"></div>${catatanFee}<p class="err" role="alert"></p><button class="pri">Kirim via WhatsApp</button></form>`);
 const f=$('#fc');f.pembeli.value=u.pembeli||'';f.wa.value=u.wa||'';f.alamat.value=d.alamat||'';ringkas()}
 function ringkas(){$('#ringkas').innerHTML=rincian(draft.est)}
@@ -328,6 +335,13 @@ $('#dlg').addEventListener('close',()=>stopChat?.());
 
 document.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;
  if(a=='masuk')A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(gagal);
+ if(a=='masuk-email'||a=='daftar-email'){const em=$('#em').value.trim(),pw=$('#pw').value;
+  if(!em||pw.length<6)return toast('Isi email dan kata sandi minimal 6 karakter.');
+  (a=='masuk-email'?A.signInWithEmailAndPassword(auth,em,pw):A.createUserWithEmailAndPassword(auth,em,pw))
+   .then(()=>toast('Berhasil masuk.')).catch(e=>toast(
+    e.code=='auth/operation-not-allowed'?'Login email belum diaktifkan admin di Firebase Console (Authentication, Sign-in method, Email/Password).':
+    e.code=='auth/email-already-in-use'?'Email sudah terdaftar, tekan Masuk saja.':
+    e.code=='auth/invalid-credential'?'Email atau kata sandi salah.':'Gagal: '+(e.code||e.message)))}
  if(a=='keluar')A.signOut(auth).catch(gagal)});
 </script>
 </body>
