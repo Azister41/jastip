@@ -99,7 +99,7 @@ nav button{font-size:.8rem}
 const CFG={RESOLVER:'', // URL Cloudflare Worker pembuka link pendek (lihat worker.js)
  PUSAT:[-2.5489,118.0149],ZOOM:5, // tengah Indonesia; peta bisa melompat ke lokasi pengguna
  TILE:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',RUTE:'https://router.project-osrm.org/route/v1/driving/',
- NOMOR_ADMIN:'6281234567890',EMAIL_ADMIN:['azister41@gmail.com'],FEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
+ NOMOR_ADMIN:'6289515307900',EMAIL_ADMIN:['azister41@gmail.com'],FEE_JASTIP_MIN:5000,FEE_JASTIP_PERSEN:10,
  TARIF:{motor:{dasar:5000,km:2500},mobil:{dasar:12000,km:4500}}};
 // ===== UTILS & STORAGE =====
 const $=s=>document.querySelector(s);
@@ -344,7 +344,7 @@ const formTitip=j=>{const[judul,nama,toko]=TITIP[j];return`<form id="fj" data-je
 const diApk=/JastipKuApp/.test(navigator.userAgent);
 // APK 1.1+ punya bridge login Google native; APK lama tidak, jadi tombolnya
 // hanya ditampilkan bila bridge benar-benar tersedia.
-const adaBridgeGoogle=!!(window.JastipKuAndroid&&typeof window.JastipKuAndroid.googleSignIn==='function');
+const adaBridgeGoogle=false; // dimatikan sementara: login Google native membuat APK force close
 const formMasuk=()=>`${!diApk?'<button class="pri" data-a="masuk">Masuk dengan Google</button><p><small>atau pakai email</small></p>':adaBridgeGoogle?'<button class="pri" data-a="masuk-google-native">Masuk dengan Google</button><p><small>atau pakai email</small></p>':''}
 <label>Email<input id="em" type="email" autocomplete="email" placeholder="nama@email.com"></label>
 <label>Kata sandi<input id="pw" type="password" autocomplete="current-password" placeholder="Minimal 6 karakter"></label>
@@ -363,7 +363,7 @@ Makanan:()=>formTitip('Makanan'),
 Barang:()=>formTitip('Barang'),
 'Antar Pulang':()=>`<form id="fa" class="box" novalidate><h2>Antar pulang</h2>${field('jemput','Lokasi jemput')+field('tujuan','Tujuan')+field('jam','Jam jemput','time')+field('orang','Jumlah penumpang','number','min="1" max="6" value="1" required')}<label>Kendaraan<select name="kendaraan"><option value="motor">Motor</option><option value="mobil">Mobil</option></select></label><label>Perkiraan jarak<select id="zona"><option value="">Isi jarak sendiri</option><option value="3">Dekat (3 km)</option><option value="8">Sedang (8 km)</option><option value="15">Jauh (15 km)</option></select></label>${blokPeta('Pin jemput','Pin tujuan')+field('km','Jarak (km)','number','min="0.1" step="0.1" value="3" required')+field('note','Catatan','text','')}<div id="est" aria-live="polite"></div><p class="err" role="alert"></p><button class="pri">Lanjut ke pembayaran</button></form>`,
 Pesanan:()=>{const u=window.akun;if(!u)return`<div class="box" style="display:grid;gap:.7rem"><p>Masuk untuk melihat pesanan.</p>${formMasuk()}</div>`;
-return`<div class="box">${esc(u.email)} (${window.peran||'pemesan'})<br><small>UID: ${u.uid}</small><br><button data-a="keluar">Keluar</button></div>`+(orders.length?orders.map(kartuOrder).join(''):'<div class="box">Belum ada pesanan.</div>')}};
+return`<div class="box">${esc(u.email)} (${window.peran||'pemesan'})<br><small>UID: ${u.uid}</small><br><button data-a="keluar">Keluar</button></div>`+(window.peran=='admin'?'<div class="box" style="display:grid;gap:.5rem"><h3>Kelola kurir</h3><input id="email-kurir" type="email" aria-label="Email kurir" placeholder="Email akun kurir"><button class="pri" data-a="cari-kurir">Cari akun</button><button data-a="daftar-kurir">Lihat daftar kurir</button><div id="hasil-kurir"></div></div>':'')+(orders.length?orders.map(kartuOrder).join(''):'<div class="box">Belum ada pesanan.</div>')}};
 
 const status=o=>o.batal?'Dibatalkan':o.koreksi?'Menunggu Persetujuan Jarak':o.tunggu?'Menunggu Konfirmasi':['Menunggu','Menunggu','Dibeli','Diantar','Selesai'][o.s];
 const ongkirDariKm=(o,km)=>hitungBiaya({barang:0,km,peserta:o.peserta||1,kendaraan:o.kendaraan||'motor',kenaFee:false}).ongkir;
@@ -373,12 +373,12 @@ return`<article class="box" data-id="${o.id}"><div class="row"><b>${o.jenis}</b>
 <ol class="tl">${['Dipesan','Dikonfirmasi','Dibeli','Diantar','Selesai'].map((t,i)=>`<li class="${i<=o.s?'on':''}">${t}</li>`).join('')}</ol>
 <small>Estimasi</small>${rincian(o.est)}${o.akhir?`<small>Tagihan akhir</small>${rincian(o.akhir)}<p class="err">${selisih(o)}</p>`:''}${o.foto?`<img src="${esc(o.foto)}" alt="Foto struk">`:''}
 <div class="chips">${staf&&!o.kurirUid?'<button class="pri" data-a="ambil">Ambil pesanan</button>':''}${bisa||o.uid==uid?'<button class="pri" data-a="chat">Chat</button>':''}</div>
-${o.tunggu?`<p class="err">Harga ${rp(o.tunggu)} melebihi batas. Konfirmasi ke pelanggan sebelum membeli.</p>${bisa?`<div class="chips"><button data-a="wa">Chat pelanggan</button><button class="pri" data-a="setuju">Setujui</button><button data-a="batal">Batalkan</button></div>`:''}`:''}
+${o.tunggu?`<p class="err">Harga ${rp(o.tunggu)} melebihi batas. Konfirmasi ke pelanggan sebelum membeli.</p>${bisa?`<div class="chips"><button data-a="wa">Chat pelanggan</button>${o.okBatas==o.tunggu?'<button class="pri" data-a="setuju">Lanjut beli (disetujui pemesan)</button>':''}<button data-a="batal">Batalkan</button></div>`:''}`:''}${o.tunggu&&o.uid==uid?(o.okBatas==o.tunggu?'<p>Anda sudah menyetujui harga ini.</p>':'<div class="chips"><button class="pri" data-a="ok-batas">Setuju dibeli</button><button data-a="tolak-batas">Tolak dan batalkan</button></div>'):''}
 ${o.koreksi?`<p class="err">Kurir mengoreksi jarak: ${o.km||'?'} km menjadi ${o.koreksi.km} km${o.koreksi.alasan?` (${esc(o.koreksi.alasan)})`:''}. Ongkir ${rp(o.est.ongkir)} menjadi ${rp(o.koreksi.ongkir)}, total estimasi menjadi ${rp(o.est.total-o.est.ongkir+o.koreksi.ongkir)}.</p>${o.uid==uid?`<div class="chips"><button class="pri" data-a="setuju-koreksi">Setujui koreksi jarak</button><button data-a="tolak-koreksi">Tolak</button></div>`:bisa?`<div class="chips"><button data-a="wa-koreksi">Chat pelanggan</button><button data-a="batal-koreksi">Batalkan koreksi</button></div>`:''}`:''}
 ${o.koreksiDitolak&&bisa?'<p class="err">Koreksi jarak ditolak pemesan. Lanjut dengan jarak awal atau batalkan pesanan.</p>':''}
 ${aktif&&o.s<3?`<form class="koreksi" novalidate><label>Jarak sebenarnya (km)<input name="kmbaru" type="number" min="0.1" step="0.1" value="${o.km||''}" required></label><label>Alasan koreksi<input name="alasan" type="text" placeholder="Contoh: pin antar tidak sesuai alamat"></label><button>Koreksi jarak, minta persetujuan pemesan</button></form>`:''}
 ${aktif&&perluStruk?`<form class="struk" novalidate><label>Foto struk<input type="file" accept="image/*" name="foto"></label>${field('asli','Total harga asli di struk (Rp)','number','min="1" required')}<button class="pri">Simpan struk</button></form>`:''}
-<div class="chips">${aktif&&!perluStruk?`<button data-a="maju">Ubah ke ${['Dikonfirmasi','','Diantar','Selesai'][o.s]}</button>`:''}<button data-a="bagi">Bagikan rincian ke WhatsApp</button>${bisa?'<button data-a="hapus">Hapus</button>':''}</div></article>`}
+<div class="chips">${aktif&&!perluStruk?`<button data-a="maju">Ubah ke ${['Dikonfirmasi','Diantar','Diantar','Selesai'][o.s]}</button>`:''}<button data-a="bagi">Bagikan rincian ke WhatsApp</button>${window.peran=='admin'||bisa&&(o.s==4||o.batal)?'<button data-a="hapus">Hapus</button>':''}</div></article>`}
 
 function render(){
  if(map){map.remove();map=null}
@@ -428,8 +428,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.a=='wa')return kirim(nomor(o.wa),`Halo ${o.pembeli}, harga di toko ${rp(o.tunggu)}, melebihi batas Anda. Apakah tetap dibeli?`);
  if(d.a=='chat')return window.bukaChat(o);
  if(d.a=='ambil')o.kurirUid=window.akun.uid;
- if(d.a=='maju')o.s++;
+ if(d.a=='maju')o.s+=o.jenis=='Antar Pulang'&&o.s==1?2:1;
  if(d.a=='setuju')beliStruk(o,o.tunggu);
+ if(d.a=='ok-batas')o.okBatas=o.tunggu;
+ if(d.a=='tolak-batas'){o.batal=true;o.tunggu=0}
  if(d.a=='wa-koreksi')return kirim(nomor(o.wa),`Halo ${o.pembeli}, jarak pesanan JastipKu Anda kami koreksi dari ${o.km||'?'} km menjadi ${o.koreksi.km} km${o.koreksi.alasan?` (${o.koreksi.alasan})`:''}. Ongkir menjadi ${rp(o.koreksi.ongkir)}. Mohon setujui koreksinya di aplikasi agar pesanan bisa dilanjutkan.`);
  if(d.a=='setuju-koreksi'&&o.koreksi){const selisihOngkir=o.koreksi.ongkir-o.est.ongkir;o.km=o.koreksi.km;o.est.ongkir=o.koreksi.ongkir;o.est.total+=selisihOngkir;
   if(o.akhir){o.akhir.ongkir=o.koreksi.ongkir;o.akhir.total+=selisihOngkir}
@@ -486,14 +488,20 @@ const ref=id=>F.doc(db,'orders',String(id));
 
 A.onAuthStateChanged(auth,async u=>{stopOrder?.();stopChat?.();orders=[];lama={};window.akun=u;window.peran='';
  if($('#dlg').open&&!u)$('#dlg').close();
- if(u){try{window.peran=(await F.getDoc(F.doc(db,'users',u.uid))).data()?.role||''}catch(e){gagal(e)}
-  if(CFG.EMAIL_ADMIN.includes(u.email))window.peran='admin';
+ if(u){F.setDoc(F.doc(db,'profil',u.uid),{email:u.email,nama:u.displayName||'',verified:u.emailVerified}).catch(console.error);
+  try{window.peran=(await F.getDoc(F.doc(db,'users',u.uid))).data()?.role||''}catch(e){gagal(e)}
+  if(u.emailVerified&&CFG.EMAIL_ADMIN.includes(u.email))window.peran='admin';
   const c=F.collection(db,'orders'),q=window.peran=='admin'?c:window.peran=='kurir'?F.query(c,F.where('kurirUid','in',['',u.uid])):F.query(c,F.where('uid','==',u.uid));
-  stopOrder=F.onSnapshot(q,snap=>{orders=snap.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);lama=Object.fromEntries(orders.map(o=>[o.id,JSON.stringify(o)]));if(hal=='Pesanan')render()},gagal);
+  stopOrder=F.onSnapshot(q,snap=>{orders=snap.docs.map(d=>bersih(d.data())).sort((a,b)=>b.id-a.id);lama=Object.fromEntries(orders.map(o=>[o.id,JSON.stringify(o)]));if(hal=='Pesanan')render()},gagal);
   if($('#dlg').open)checkout(draft)}
  if(hal=='Pesanan')render()});
 
 // Tulis hanya pesanan yang berubah
+function bersih(o){const angka=x=>Number(x)||0,titikAman=p=>p?{lat:angka(p.lat),lng:angka(p.lng)}:null;
+ o.id=angka(o.id);o.s=angka(o.s);if(!['Jastip','Makanan','Barang','Antar Pulang','Belanja'].includes(o.jenis))o.jenis='Jastip';
+ if('km' in o)o.km=angka(o.km);if(o.koreksi){o.koreksi.km=angka(o.koreksi.km);o.koreksi.ongkir=angka(o.koreksi.ongkir)}
+ if('pinAmbil' in o)o.pinAmbil=titikAman(o.pinAmbil);if('pinAntar' in o)o.pinAntar=titikAman(o.pinAntar);return o}
+
 window.awanSimpan=()=>orders.forEach(o=>{const j=JSON.stringify(o);if(lama[o.id]===j)return;lama[o.id]=j;F.setDoc(ref(o.id),JSON.parse(j)).catch(gagal)});
 
 // Hapus chat dulu, baru pesanannya
@@ -514,6 +522,19 @@ window.__googleIdToken=t=>A.signInWithCredential(auth,A.GoogleAuthProvider.crede
  .then(()=>toast('Berhasil masuk.')).catch(gagal);
 window.__googleSignInError=m=>toast(m=='kode-12501'?'Login Google dibatalkan.':
  'Login Google gagal. Coba lagi, atau masuk memakai email.');
+
+async function kelolaKurir(b){const a=b.dataset.a,box=$('#hasil-kurir');
+ const baris=(uid,teks,aksi,label)=>`<p>${esc(teks)}<br><small>UID: ${esc(uid)}</small><br><button data-a="${aksi}" data-uid="${esc(uid)}">${label}</button></p>`;
+ try{
+  if(a=='cari-kurir'){const email=$('#email-kurir').value.trim().toLowerCase();if(!email)return toast('Isi email kurir dulu.');
+   const r=await F.getDocs(F.query(F.collection(db,'profil'),F.where('email','==',email)));
+   box.innerHTML=r.docs.map(d=>baris(d.id,`${d.data().email} (${d.data().verified?'email terverifikasi':'BELUM terverifikasi, pastikan UID ini milik kurir'})`,'jadi-kurir','Jadikan kurir')).join('')||'Akun tidak ditemukan. Minta kurir masuk di aplikasi sekali.'}
+  if(a=='daftar-kurir'){const r=await F.getDocs(F.query(F.collection(db,'users'),F.where('role','==','kurir')));
+   box.innerHTML=r.docs.map(d=>baris(d.id,d.data().email||'(ditambah manual)','cabut-kurir','Cabut akses')).join('')||'Belum ada kurir.'}
+  if(a=='jadi-kurir'){const p=await F.getDoc(F.doc(db,'profil',b.dataset.uid));await F.setDoc(F.doc(db,'users',b.dataset.uid),{role:'kurir',email:p.data().email});box.innerHTML='';toast('Kurir ditambahkan. Minta dia membuka ulang aplikasi.')}
+  if(a=='cabut-kurir'){await F.deleteDoc(F.doc(db,'users',b.dataset.uid));box.innerHTML='';toast('Akses kurir dicabut.')}
+ }catch(e){gagal(e)}}
+document.addEventListener('click',e=>{const k=e.target.closest('button');if(k&&/-kurir$/.test(k.dataset.a||''))kelolaKurir(k)});
 
 document.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;
  if(a=='masuk')A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(gagal);
